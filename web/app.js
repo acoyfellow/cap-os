@@ -3,7 +3,7 @@
 // #00ffff active pill, #d6dded soft-blue code cells. Zero gradients, zero shadows, zero rounded cards.
 import { row, col, solveLayout, drawTextWrap, createCosmic, tokenize, drawCode } from "./cosmic.js";
 
-const UI_FONT = '"Helvetica Neue", Helvetica, Arial, sans-serif';
+const UI_FONT = '"Obel Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
 const CODE_FONT = '"Obel Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
 
 const U = {
@@ -1177,7 +1177,15 @@ const cosmic = createCosmic(canvas, {
 });
 if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => cosmic.resize()).observe(canvas);
 
-document.fonts?.ready.then(() => cosmic.wake("fonts"));
+if (document.fonts) {
+  Promise.all([
+    document.fonts.load('400 14px "Obel Mono"'),
+    document.fonts.load('500 14px "Obel Mono"'),
+    document.fonts.load('700 14px "Obel Mono"'),
+    document.fonts.ready,
+  ]).then(() => cosmic.wake("fonts")).catch(() => {});
+  document.fonts.addEventListener?.("loadingdone", () => cosmic.wake("fonts"));
+}
 
 window.__cosmic = {
   state: () => ({

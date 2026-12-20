@@ -12,7 +12,7 @@
     html, body {
       width: 100%; height: 100%; overflow: hidden;
       background: #243B6B; color: #ffffff;
-      font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+      font-family: "Obel Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
     }
     #cosmic { display: block; width: 100vw; height: 100vh; touch-action: none; }
     .sr-only {
@@ -22,6 +22,7 @@
   </style>
 </head>
 <body>
+  <span aria-hidden="true" style="font-family:'Obel Mono';font-weight:500;position:absolute;opacity:0;pointer-events:none">.</span>
   <canvas id="cosmic" aria-label="cap-os interactive capability kernel (Urahara Cut, rendered by @acoyfellow/cosmic)"></canvas>
   <main class="sr-only">
     <h1>cap-os · Urahara Cut — 699 B capability-native kernel</h1>
@@ -30,6 +31,6 @@
     <a href="llms.txt">llms.txt</a> · <a href="SKILL.md">SKILL.md</a> · <a href="runtime/cap-os.mjs">cap-os.mjs</a>
     <div id="sr-status" role="status" aria-live="polite"></div>
   </main>
-  <script type="module" src="web/app.js?v=2"></script>
+  <script type="module" src="web/app.js?v=3"></script>
 </body>
 </html>
