@@ -219,6 +219,12 @@ function syncAria() {
   if (el) el.textContent = `CAP-OS v2 · ${app.tainted ? "TAINTED (EGRESS SEALED)" : "CLEAN"} · ${app.trace[0]}`;
 }
 
+function openLink(url, sameTab = false) {
+  if (sameTab) { window.location.assign(url); return; }
+  const win = window.open(url, "_blank", "noopener");
+  if (!win) window.location.assign(url);
+}
+
 function rrect(ctx, x, y, w, h, r = 4) {
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, r);
@@ -452,11 +458,11 @@ const cosmic = createCosmic(canvas, {
         },
       });
       drawPill(ctx, api, rx - 186, py, 84, 24, "GitHub", {
-        onTap: () => window.open("https://github.com/acoyfellow/cap-os", "_blank", "noopener"),
+        onTap: () => openLink("https://github.com/acoyfellow/cap-os"),
       });
       drawPill(ctx, api, rx - 294, py, 100, 24, "Spore Repo", {
         color: PAL.acid,
-        onTap: () => window.open("https://spore.customer0.dev/acoyfellow/cap-os", "_blank", "noopener"),
+        onTap: () => openLink("https://spore.customer0.dev/acoyfellow/cap-os"),
       });
     }
 
@@ -488,15 +494,15 @@ const cosmic = createCosmic(canvas, {
       const ly = b.y + b.h - 32;
       drawPill(ctx, api, b.x, ly, 92, 28, "llms.txt", {
         color: PAL.nova,
-        onTap: () => window.open("llms.txt", "_blank", "noopener"),
+        onTap: () => openLink("llms.txt", true),
       });
       drawPill(ctx, api, b.x + 100, ly, 92, 28, "SKILL.md", {
         color: PAL.nova,
-        onTap: () => window.open("SKILL.md", "_blank", "noopener"),
+        onTap: () => openLink("SKILL.md", true),
       });
       drawPill(ctx, api, b.x + 200, ly, 128, 28, "cap-os.mjs", {
         color: PAL.acid,
-        onTap: () => window.open("runtime/cap-os.mjs", "_blank", "noopener"),
+        onTap: () => openLink("runtime/cap-os.mjs", true),
       });
     }
 
