@@ -1,0 +1,6 @@
+{
+  "name": "cap-os",
+  "runtime": "linux-do",
+  "image": "blank",
+  "zeroContainers": true
+}
