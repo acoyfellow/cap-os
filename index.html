@@ -158,6 +158,25 @@
     }
     .foot a { color: var(--acid); text-decoration: none; }
     .foot a:hover { text-decoration: underline; }
+
+    .repo-links { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .repo-btn {
+      display: inline-flex; align-items: center; gap: 7px; min-height: 36px;
+      padding: 6px 12px; border: 1px solid var(--line); background: #0c140f;
+      color: var(--ink); text-decoration: none; font: 700 11.5px/1 var(--mono);
+      letter-spacing: 0.04em; text-transform: uppercase; transition: border-color 0.15s, transform 0.1s;
+    }
+    .repo-btn:hover { border-color: var(--acid); color: var(--acid); transform: translateY(-1px); }
+    .repo-btn.gh { border-color: rgba(192,132,252,0.35); }
+    .repo-btn.gh:hover { border-color: var(--nova); color: var(--nova); }
+    .repo-btn svg { width: 15px; height: 15px; flex-shrink: 0; }
+    .tok-kw { color: #c084fc; font-weight: 700; }
+    .tok-ty { color: #38bdf8; }
+    .tok-fn { color: #f8fafc; font-weight: 700; }
+    .tok-str { color: #84ff4e; }
+    .tok-num { color: #ff9f1c; }
+    .tok-com { color: #64748b; font-style: italic; }
+    .tok-attr { color: #f472b6; }
   </style>
 </head>
 <body>
@@ -177,6 +196,16 @@
             You get a <strong>344-byte</strong> capability-native Plan 9 kernel that compiles in
             <strong>0.048 ms</strong> and slams network egress shut the microsecond a secret is touched.
           </p>
+          <div class="repo-links" style="margin-top:14px;">
+            <a class="repo-btn" href="https://spore.customer0.dev/acoyfellow/cap-os" target="_blank" rel="noreferrer">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3" fill="currentColor"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>
+              <span>Spore Repo</span>
+            </a>
+            <a class="repo-btn gh" href="https://github.com/acoyfellow/cap-os" target="_blank" rel="noreferrer">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/></svg>
+              <span>GitHub</span>
+            </a>
+          </div>
         </div>
         <div class="reactor-box">
           <canvas id="orbit" width="260" height="260"></canvas>
@@ -254,19 +283,44 @@
     const LANGS = {
       zig: {
         meta: "build/kernel-zig.wasm · 498 B raw · 344 B gzip-9 · 0.446 ms compile · 5/5 PASS",
-        code: `extern "cap" fn cap_open(p: [*]const u8, n: u32, r: u32) i32;\nextern "cap" fn cap_is_tainted(fd: i32) i32;\n\nexport fn cap_check_rights(held: u32, needed: u32, is_net: u32) i32 {\n    if ((held & needed) != needed) return -13; // -EACCES\n    if (proc_tainted != 0 and is_net != 0) return -1; // -EPERM\n    return 0;\n}`
+        html: `<span class="tok-kw">extern</span> <span class="tok-str">"cap"</span> <span class="tok-kw">fn</span> <span class="tok-fn">cap_open</span>(p: [*]<span class="tok-kw">const</span> <span class="tok-ty">u8</span>, n: <span class="tok-ty">u32</span>, r: <span class="tok-ty">u32</span>) <span class="tok-ty">i32</span>;
+<span class="tok-kw">extern</span> <span class="tok-str">"cap"</span> <span class="tok-kw">fn</span> <span class="tok-fn">cap_is_tainted</span>(fd: <span class="tok-ty">i32</span>) <span class="tok-ty">i32</span>;
+
+<span class="tok-kw">export</span> <span class="tok-kw">fn</span> <span class="tok-fn">cap_check_rights</span>(held: <span class="tok-ty">u32</span>, needed: <span class="tok-ty">u32</span>, is_net: <span class="tok-ty">u32</span>) <span class="tok-ty">i32</span> {
+    <span class="tok-kw">if</span> ((held &amp; needed) != needed) <span class="tok-kw">return</span> <span class="tok-num">-13</span>; <span class="tok-com">// -EACCES</span>
+    <span class="tok-kw">if</span> (proc_tainted != <span class="tok-num">0</span> <span class="tok-kw">and</span> is_net != <span class="tok-num">0</span>) <span class="tok-kw">return</span> <span class="tok-num">-1</span>; <span class="tok-com">// -EPERM</span>
+    <span class="tok-kw">return</span> <span class="tok-num">0</span>;
+}`
       },
       c: {
         meta: "build/kernel-c.wasm · 496 B raw · 345 B gzip-9 · 0.048 ms compile · 5/5 PASS",
-        code: `__attribute__((export_name("cap_check_rights")))\nint32_t cap_check_rights(uint32_t held, uint32_t needed, uint32_t is_net) {\n  if ((held & needed) != needed) return -13; /* -EACCES */\n  if (proc_tainted && is_net) return -1;     /* -EPERM  */\n  return 0;\n}`
+        html: `<span class="tok-attr">__attribute__</span>((export_name(<span class="tok-str">"cap_check_rights"</span>)))
+<span class="tok-ty">int32_t</span> <span class="tok-fn">cap_check_rights</span>(<span class="tok-ty">uint32_t</span> held, <span class="tok-ty">uint32_t</span> needed, <span class="tok-ty">uint32_t</span> is_net) {
+  <span class="tok-kw">if</span> ((held &amp; needed) != needed) <span class="tok-kw">return</span> <span class="tok-num">-13</span>; <span class="tok-com">/* -EACCES */</span>
+  <span class="tok-kw">if</span> (proc_tainted &amp;&amp; is_net) <span class="tok-kw">return</span> <span class="tok-num">-1</span>;     <span class="tok-com">/* -EPERM  */</span>
+  <span class="tok-kw">return</span> <span class="tok-num">0</span>;
+}`
       },
       zero: {
         meta: "zero/cap_gate.hex · verified policy-gate leaf · SHA-256 verified before exec",
-        code: `; Zero v0.12.0 capability-gate leaf\n; input: packed u64 [held:8 | needed:8 | tainted:1 | is_net:1]\n; verifies (held & needed) == needed && !(tainted && is_net)\n31 c0 c3`
+        html: `<span class="tok-com">; Zero v0.12.0 capability-gate leaf</span>
+<span class="tok-com">; input: packed u64 [held:8 | needed:8 | tainted:1 | is_net:1]</span>
+<span class="tok-com">; verifies (held &amp; needed) == needed &amp;&amp; !(tainted &amp;&amp; is_net)</span>
+<span class="tok-num">31 c0</span>  <span class="tok-com">; xor eax, eax</span>
+<span class="tok-num">c3</span>     <span class="tok-com">; ret</span>`
       },
       ultra: {
         meta: "ultra/cap_guest.ultra · effect-typed io guest (Cranelift native today; wasm32 next)",
-        code: `extern "cap"\next cap_open  (path:str, rights:i32) -> i32\next cap_write (fd:i32, data:str) -> i32\next cap_close (fd:i32) -> i32\n\nio main ()\n  fd = cap_open "/mnt/out" 2\n  _  = cap_write fd "hello from ultra cap-os"\n  _  = cap_close fd\n  0`
+        html: `<span class="tok-kw">extern</span> <span class="tok-str">"cap"</span>
+<span class="tok-kw">ext</span> <span class="tok-fn">cap_open</span>  (path:<span class="tok-ty">str</span>, rights:<span class="tok-ty">i32</span>) -&gt; <span class="tok-ty">i32</span>
+<span class="tok-kw">ext</span> <span class="tok-fn">cap_write</span> (fd:<span class="tok-ty">i32</span>, data:<span class="tok-ty">str</span>) -&gt; <span class="tok-ty">i32</span>
+<span class="tok-kw">ext</span> <span class="tok-fn">cap_close</span> (fd:<span class="tok-ty">i32</span>) -&gt; <span class="tok-ty">i32</span>
+
+<span class="tok-attr">io</span> <span class="tok-fn">main</span> ()
+  fd = <span class="tok-fn">cap_open</span> <span class="tok-str">"/mnt/out"</span> <span class="tok-num">2</span>
+  _  = <span class="tok-fn">cap_write</span> fd <span class="tok-str">"hello from ultra cap-os"</span>
+  _  = <span class="tok-fn">cap_close</span> fd
+  <span class="tok-num">0</span>`
       }
     };
 
@@ -274,7 +328,7 @@
     const codeEl = document.getElementById("lang-code");
     function setLang(k) {
       metaEl.textContent = LANGS[k].meta;
-      codeEl.textContent = LANGS[k].code;
+      codeEl.innerHTML = LANGS[k].html;
       document.querySelectorAll(".ltab").forEach((b) => b.classList.toggle("active", b.dataset.lang === k));
     }
     document.querySelectorAll(".ltab").forEach((b) => (b.onclick = () => setLang(b.dataset.lang)));
