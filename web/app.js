@@ -85,6 +85,65 @@ any tools in this repo that touch .env or secrets."`,
   },
 };
 
+const BENCH_FRAMING =
+  "Same fail-closed policy (sticky host taint latch sealing /mnt/net/* reads & writes once a secret is touched, traversal/control-byte rejection, bounds checks) across 4 execution models — mapping binary size vs. compile latency vs. verification against Linux 7.3 (1,784,360 B gz).";
+
+const BENCH_ROWS = [
+  {
+    key: "c",
+    target: "C (zig cc -Oz)",
+    role: "Minimal freestanding Wasm",
+    size: "1,189 → 699 B",
+    vsLinux: "2,553× smaller",
+    latency: "0.030 ms warm",
+    proof: "52/52 + 278k Rattle",
+    color: PAL.acid,
+  },
+  {
+    key: "zig",
+    target: "Zig 0.16 (wasm32)",
+    role: "Safe systems Wasm kernel",
+    size: "1,133 → 707 B",
+    vsLinux: "2,524× smaller",
+    latency: "0.035 ms warm",
+    proof: "52/52 + 278k Rattle",
+    color: PAL.acid,
+  },
+  {
+    key: "zero",
+    target: "Zerolang v0.14.0",
+    role: "Verified raw ARM64/x64 leaf",
+    size: "64 B / 54 B raw",
+    vsLinux: "0 Wasm runtime",
+    latency: "native (4 steps)",
+    proof: "262k native + 250 fuzz",
+    color: PAL.nova,
+  },
+  {
+    key: "ultra",
+    target: "Ultra (io guest)",
+    role: "Effect-typed ABI guest",
+    size: "spec only",
+    vsLinux: "needs wasm32",
+    latency: "—",
+    proof: "ABI spec (not built)",
+    color: PAL.solar,
+  },
+  {
+    key: null,
+    target: "Linux 7.3 (ref)",
+    role: "core-tiny.wasm baseline",
+    size: "1,784,360 B gz",
+    vsLinux: "1× baseline",
+    latency: "5.86 ms (rep.)",
+    proof: "Full ELF / musl",
+    color: PAL.dim,
+  },
+];
+
+const BENCH_TAKEAWAY =
+  "TAKEAWAY: Zig vs C is only an 8 B gzip delta (707 B vs 699 B, both ~2,500× smaller than Linux, ~1.0 ms cold compile, 0 mismatches across 278,326 Rattle diff checks). Removing Wasm with a verified Zerolang v0.14.0 ARM64 leaf drops another 11× to 64 B.";
+
 const LANGS = {
   zig: {
     label: "Zig 0.16",
@@ -475,12 +534,28 @@ const cosmic = createCosmic(canvas, {
     const qsCodeH = qsTokens[app.qsTab].length * S.codeLineH + S.codePad * 2;
     const qsPanelH = S.pad + 26 + S.innerGap + qsTabLay.height + S.innerGap + qsMetaH + S.innerGap + qsCodeH + S.pad;
 
+    ctx.font = `400 11.5px ${FONT}`;
+    const benchFramingH = drawTextWrap(ctx, BENCH_FRAMING, 0, 0, innerW, 18, { draw: false }).height;
+    const compactTable = innerW < 700;
+    const benchRowH = compactTable ? 58 : 34;
+    const benchHeadH = compactTable ? 0 : 26;
+    const benchTableH = benchHeadH + BENCH_ROWS.length * benchRowH;
+    ctx.font = `600 11px ${FONT}`;
+    const benchTakeawayH = drawTextWrap(ctx, BENCH_TAKEAWAY, 0, 0, innerW - 28, 17, { draw: false }).height + 20;
+
     const langTabItems = Object.entries(LANGS).map(([k, v]) => ({ k, label: v.label }));
     const langTabLay = layoutPills(ctx, langTabItems, 0, 0, innerW);
     ctx.font = `600 11.5px ${FONT}`;
     const langMetaH = drawTextWrap(ctx, LANGS[app.langTab].meta, 0, 0, innerW, 18, { draw: false }).height;
     const langCodeH = langTokens[app.langTab].length * S.codeLineH + S.codePad * 2;
-    const arenaPanelH = S.pad + 26 + S.innerGap + langTabLay.height + S.innerGap + langMetaH + S.innerGap + langCodeH + S.pad;
+    const arenaPanelH =
+      S.pad + 26 + S.innerGap +
+      benchFramingH + S.innerGap +
+      benchTableH + S.innerGap +
+      benchTakeawayH + S.innerGap + 6 +
+      langTabLay.height + S.innerGap +
+      langMetaH + S.innerGap +
+      langCodeH + S.pad;
 
     // Probe panel dynamic height
     const stackProbes = innerW < 640;
@@ -791,11 +866,12 @@ const cosmic = createCosmic(canvas, {
       }
     }
 
-    // --- 4-LANGUAGE KERNEL ARENA ---
+    // --- 4-LANGUAGE CAPABILITY BENCHMARK ---
     {
       const b = B("arena");
       const ix = b.x + S.pad;
       const iw = b.w - S.pad * 2;
+      const ptr = api.state?.pointer || { x: -1, y: -1, down: false };
       rrect(ctx, b.x, b.y, b.w, b.h, 6);
       ctx.fillStyle = PAL.panel;
       ctx.fill();
@@ -806,9 +882,122 @@ const cosmic = createCosmic(canvas, {
       ctx.textBaseline = "top";
       ctx.fillStyle = PAL.ink;
       ctx.font = `800 13px ${FONT}`;
-      ctx.fillText("4-LANGUAGE KERNEL ARENA · SAME 5-SYSCALL ABI", ix, y + 4);
+      ctx.fillText("4-LANGUAGE CAPABILITY BENCHMARK · WHY & RESULTS", ix, y + 4);
       y += 26 + S.innerGap;
 
+      // Framing paragraph
+      ctx.fillStyle = PAL.sub;
+      ctx.font = `400 11.5px ${FONT}`;
+      const fm = drawTextWrap(ctx, BENCH_FRAMING, ix, y, iw, 18);
+      y += fm.height + S.innerGap;
+
+      // Benchmark table container
+      rrect(ctx, ix, y, iw, benchTableH, 4);
+      ctx.fillStyle = "#060a10";
+      ctx.fill();
+      ctx.strokeStyle = PAL.lineMuted;
+      ctx.stroke();
+
+      if (!compactTable) {
+        const cols = [
+          { label: "TARGET", x: 12, w: iw * 0.21 },
+          { label: "ROLE", x: iw * 0.22, w: iw * 0.22 },
+          { label: "RAW → GZ", x: iw * 0.45, w: iw * 0.14 },
+          { label: "VS LINUX", x: iw * 0.60, w: iw * 0.13 },
+          { label: "LATENCY", x: iw * 0.74, w: iw * 0.11 },
+          { label: "PROOF / TESTS", x: iw * 0.85, w: iw * 0.14 },
+        ];
+        ctx.fillStyle = "rgba(132, 255, 78, 0.06)";
+        ctx.fillRect(ix + 1, y + 1, iw - 2, benchHeadH - 1);
+        ctx.fillStyle = PAL.dim;
+        ctx.font = `700 9.5px ${FONT}`;
+        ctx.textBaseline = "middle";
+        for (const c of cols) ctx.fillText(c.label, ix + c.x, y + benchHeadH / 2);
+        let ry = y + benchHeadH;
+        for (const r of BENCH_ROWS) {
+          const clickable = Boolean(r.key);
+          const selected = clickable && app.langTab === r.key;
+          const hovered = clickable && ptr.x >= ix && ptr.x <= ix + iw && ptr.y >= ry && ptr.y <= ry + benchRowH;
+          if (selected || hovered) {
+            ctx.fillStyle = selected ? hexRgba(r.color, 0.14) : hexRgba(r.color, 0.08);
+            ctx.fillRect(ix + 1, ry, iw - 2, benchRowH);
+          }
+          ctx.fillStyle = PAL.lineMuted;
+          ctx.fillRect(ix, ry, iw, 1);
+          if (selected) {
+            ctx.fillStyle = r.color;
+            ctx.fillRect(ix + 1, ry + 1, 3, benchRowH - 2);
+          }
+          ctx.font = `${selected ? 700 : 500} 10.5px ${FONT}`;
+          ctx.textBaseline = "middle";
+          const vals = [r.target, r.role, r.size, r.vsLinux, r.latency, r.proof];
+          vals.forEach((txt, ci) => {
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(ix + cols[ci].x, ry, cols[ci].w - 6, benchRowH);
+            ctx.clip();
+            ctx.fillStyle = ci === 0 ? (selected || hovered ? PAL.ink : r.color) : ci === 2 ? r.color : PAL.sub;
+            ctx.fillText(txt, ix + cols[ci].x, ry + benchRowH / 2);
+            ctx.restore();
+          });
+          if (clickable) {
+            api.region({ x: ix, y: ry, w: iw, h: benchRowH, onTap: () => { app.langTab = r.key; } });
+          }
+          ry += benchRowH;
+        }
+      } else {
+        // Compact stacked cards for narrow viewports (zero horizontal clipping)
+        let ry = y;
+        for (const r of BENCH_ROWS) {
+          const clickable = Boolean(r.key);
+          const selected = clickable && app.langTab === r.key;
+          const hovered = clickable && ptr.x >= ix && ptr.x <= ix + iw && ptr.y >= ry && ptr.y <= ry + benchRowH;
+          if (selected || hovered) {
+            ctx.fillStyle = selected ? hexRgba(r.color, 0.14) : hexRgba(r.color, 0.08);
+            ctx.fillRect(ix + 1, ry, iw - 2, benchRowH);
+          }
+          if (ry > y) {
+            ctx.fillStyle = PAL.lineMuted;
+            ctx.fillRect(ix, ry, iw, 1);
+          }
+          if (selected) {
+            ctx.fillStyle = r.color;
+            ctx.fillRect(ix + 1, ry + 1, 3, benchRowH - 2);
+          }
+          ctx.textBaseline = "top";
+          ctx.font = `700 11px ${FONT}`;
+          ctx.fillStyle = selected || hovered ? PAL.ink : r.color;
+          ctx.fillText(r.target, ix + 12, ry + 10);
+          ctx.textAlign = "right";
+          ctx.fillStyle = r.color;
+          ctx.fillText(r.size, ix + iw - 12, ry + 10);
+          ctx.textAlign = "left";
+          ctx.font = `400 10px ${FONT}`;
+          ctx.fillStyle = PAL.sub;
+          ctx.fillText(`${r.vsLinux} · ${r.latency} · ${r.proof}`, ix + 12, ry + 32, iw - 24);
+          if (clickable) {
+            api.region({ x: ix, y: ry, w: iw, h: benchRowH, onTap: () => { app.langTab = r.key; } });
+          }
+          ry += benchRowH;
+        }
+      }
+      y += benchTableH + S.innerGap;
+
+      // Key Findings takeaway bar
+      rrect(ctx, ix, y, iw, benchTakeawayH, 4);
+      ctx.fillStyle = "rgba(132, 255, 78, 0.08)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(132, 255, 78, 0.35)";
+      ctx.stroke();
+      ctx.fillStyle = PAL.acid;
+      ctx.fillRect(ix, y + 1, 3, benchTakeawayH - 2);
+      ctx.fillStyle = PAL.ink;
+      ctx.font = `600 11px ${FONT}`;
+      ctx.textBaseline = "top";
+      drawTextWrap(ctx, BENCH_TAKEAWAY, ix + 14, y + 10, iw - 28, 17);
+      y += benchTakeawayH + S.innerGap + 6;
+
+      // Inspectable source tabs + code block backing each benchmark row
       const tl = layoutPills(ctx, langTabItems, ix, y, iw);
       for (const p of tl.boxes) {
         drawPill(ctx, api, p.x, p.y, p.w, p.h, p.item.label, {
