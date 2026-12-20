@@ -2,35 +2,33 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-  <title>CAP-OS // 699-BYTE COSMIC ISOLATE KERNEL</title>
-  <!-- Obel Mono (SIL OFL 1.1): https://typographic.systems/obel-mono -->
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#000096" />
+  <title>cap-os · Urahara Cut — 699 B capability-native kernel</title>
+  <meta name="description" content="not an os. not a real one anyway. a 699 byte capability-native kernel with one job: once an agent touches /mnt/secrets, a host latch flips and every /mnt/net read or write fails with -EPERM." />
   <link rel="stylesheet" href="fonts/obel-mono.css" />
   <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
-      margin: 0; padding: 0; width: 100%; height: 100%;
-      overflow: hidden; background: #040609;
-      font-family: "Obel Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      width: 100%; height: 100%; overflow: hidden;
+      background: #000096; color: #ffffff;
+      font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
     }
-    #cosmic { display: block; width: 100vw; height: 100dvh; touch-action: none; }
+    #cosmic { display: block; width: 100vw; height: 100vh; touch-action: none; }
     .sr-only {
-      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
-      overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+      position: absolute; width: 1px; height: 1px; overflow: hidden;
+      clip: rect(0 0 0 0); white-space: nowrap;
     }
   </style>
 </head>
 <body>
-  <canvas id="cosmic" aria-label="CAP-OS Cosmic Interactive Capability Reactor"></canvas>
+  <canvas id="cosmic" aria-label="cap-os interactive capability kernel (Urahara Cut, rendered by @acoyfellow/cosmic)"></canvas>
   <main class="sr-only">
-    <h1>CAP-OS — 699-Byte Capability-Native Plan 9 Isolate Microkernel</h1>
-    <p id="sr-status">CAP-OS v2 · CLEAN · 121/121 PASS</p>
-    <nav>
-      <a href="https://spore.customer0.dev/acoyfellow/cap-os">Spore Repo</a>
-      <a href="https://github.com/acoyfellow/cap-os">GitHub</a>
-      <a href="llms.txt">llms.txt</a>
-      <a href="SKILL.md">SKILL.md</a>
-      <a href="runtime/cap-os.mjs">runtime/cap-os.mjs</a>
-    </nav>
+    <h1>cap-os · Urahara Cut — 699 B capability-native kernel</h1>
+    <p>not an os. not a real one anyway. a 699 byte capability-native kernel with one job: once an agent touches /mnt/secrets, a host latch flips and every /mnt/net read or write fails with -EPERM. no cap_reset().</p>
+    <p>121/121 tests passing. C 699 B gz, Zig 707 B gz, AArch64 64 B, x86-64 54 B vs Linux 7.3 1,784,360 B gz (2,553x smaller).</p>
+    <a href="llms.txt">llms.txt</a> · <a href="SKILL.md">SKILL.md</a> · <a href="runtime/cap-os.mjs">cap-os.mjs</a>
+    <div id="sr-status" role="status" aria-live="polite"></div>
   </main>
   <script type="module" src="web/app.js"></script>
 </body>
