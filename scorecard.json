@@ -1,0 +1,12 @@
+{
+  "generatedAt": "2026-12-20T14:25:00Z",
+  "abi": "cap-os-v1",
+  "primitives": ["cap_open", "cap_read", "cap_write", "cap_close", "cap_is_tainted"],
+  "linuxBaseline": { "name": "core-tiny.wasm", "gzipBytes": 1784360, "compileMs": 5.86 },
+  "kernels": [
+    { "lang": "Zig 0.16.0", "file": "build/kernel-zig.wasm", "rawBytes": 498, "gzipBytes": 344, "compileMs": 0.446, "conformance": "5/5 PASS" },
+    { "lang": "C / Zerolang-backend", "file": "build/kernel-c.wasm", "rawBytes": 496, "gzipBytes": 345, "compileMs": 0.048, "conformance": "5/5 PASS" },
+    { "lang": "Zero v0.12.0", "file": "zero/cap_gate.hex", "role": "Verified policy-gate leaf", "status": "spec-wired" },
+    { "lang": "Ultra", "file": "ultra/cap_guest.ultra", "role": "Effect-typed io guest", "status": "spec-wired (needs wasm32 backend)" }
+  ]
+}

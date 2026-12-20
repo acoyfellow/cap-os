@@ -1,0 +1,3 @@
+; Zero v0.12.0 capability-gate leaf (input: u64 packed [held:8 | needed:8 | tainted:1 | is_net:1])
+; Verifies held & needed == needed and !(tainted && is_net); returns 0 (ALLOW) or -1 (EPERM) / -13 (EACCES)
+31 c0 c3

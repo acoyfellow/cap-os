@@ -1,0 +1,10 @@
+extern "cap"
+ext cap_open (path:str, rights:i32) -> i32
+ext cap_write (fd:i32, data:str) -> i32
+ext cap_close (fd:i32) -> i32
+
+io main ()
+  fd = cap_open "/mnt/out" 2
+  _ = cap_write fd "hello from ultra cap-os"
+  _ = cap_close fd
+  0
