@@ -314,9 +314,42 @@ function hexRgba(hex, a) {
   return `rgba(${parseInt(m[1], 16)}, ${parseInt(m[2], 16)}, ${parseInt(m[3], 16)}, ${a})`;
 }
 
-function measurePillW(ctx, label, minW = 76) {
+const ICON_SPORE_DISH = typeof Path2D !== "undefined"
+  ? new Path2D("M 31.08 7.02 A 25 25 0 1 0 56.73 35.68 A 19.5 19.5 0 0 1 31.08 7.02 Z")
+  : null;
+const ICON_GITHUB = typeof Path2D !== "undefined"
+  ? new Path2D("M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z")
+  : null;
+
+function drawIcon(ctx, icon, x, y, size, fg) {
+  ctx.save();
+  ctx.translate(x, y);
+  if (icon === "spore" && ICON_SPORE_DISH) {
+    const sc = size / 64;
+    ctx.scale(sc, sc);
+    ctx.translate(-3.84, -3.84);
+    ctx.scale(1.12, 1.12);
+    ctx.fillStyle = "#22C55E";
+    ctx.fill(ICON_SPORE_DISH);
+    for (const [cx, cy, r, c] of [[38.2, 23.8, 3.1, "#84FF4E"], [47.4, 28.4, 2.5, "#4ADE80"], [45.2, 16.4, 1.5, "#2DD4BF"]]) {
+      ctx.fillStyle = c;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (icon === "github" && ICON_GITHUB) {
+    const sc = size / 16;
+    ctx.scale(sc, sc);
+    ctx.fillStyle = fg;
+    ctx.fill(ICON_GITHUB);
+  }
+  ctx.restore();
+}
+
+function measurePillW(ctx, label, minW = 76, icon = null) {
   ctx.font = `700 11px ${FONT}`;
-  return Math.max(minW, Math.ceil(ctx.measureText(label).width) + 26);
+  const iconExtra = icon ? 20 : 0;
+  return Math.max(minW, Math.ceil(ctx.measureText(label).width) + 26 + iconExtra);
 }
 
 // Flow-wrap a row of pills within maxW; returns { boxes: [{x,y,w,h,item}], height }
@@ -324,7 +357,7 @@ function layoutPills(ctx, items, startX, startY, maxW, h = S.pillH, gap = S.pill
   const boxes = [];
   let cx = startX, cy = startY;
   for (const item of items) {
-    const pw = Math.min(maxW, item.w || measurePillW(ctx, item.label));
+    const pw = Math.min(maxW, item.w || measurePillW(ctx, item.label, 76, item.icon));
     if (cx > startX && cx + pw > startX + maxW + 1) {
       cx = startX;
       cy += h + gap;
@@ -336,7 +369,7 @@ function layoutPills(ctx, items, startX, startY, maxW, h = S.pillH, gap = S.pill
   return { boxes, height };
 }
 
-function drawPill(ctx, api, x, y, w, h, label, { active = false, color = PAL.acid, onTap }) {
+function drawPill(ctx, api, x, y, w, h, label, { active = false, color = PAL.acid, icon = null, onTap }) {
   const ptr = api.state?.pointer || { x: -1, y: -1, down: false };
   const hovered = Boolean(onTap) && ptr.x >= x && ptr.x <= x + w && ptr.y >= y && ptr.y <= y + h;
   const pressed = hovered && ptr.down;
@@ -365,11 +398,23 @@ function drawPill(ctx, api, x, y, w, h, label, { active = false, color = PAL.aci
   ctx.beginPath();
   ctx.rect(x + 6, y + dy, Math.max(0, w - 12), h);
   ctx.clip();
-  ctx.fillStyle = hovered ? PAL.ink : active ? color : PAL.sub;
+  const fg = hovered ? PAL.ink : active ? color : PAL.sub;
+  ctx.fillStyle = fg;
   ctx.font = `700 11px ${FONT}`;
-  ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(label, x + w / 2, y + dy + h / 2 + 0.5);
+  if (icon) {
+    const iconSz = 14;
+    const gap = 7;
+    const tw = ctx.measureText(label).width;
+    const totalW = iconSz + gap + tw;
+    const sx = x + (w - totalW) / 2;
+    drawIcon(ctx, icon, sx, y + dy + (h - iconSz) / 2, iconSz, fg);
+    ctx.textAlign = "left";
+    ctx.fillText(label, sx + iconSz + gap, y + dy + h / 2 + 0.5);
+  } else {
+    ctx.textAlign = "center";
+    ctx.fillText(label, x + w / 2, y + dy + h / 2 + 0.5);
+  }
   ctx.restore();
   ctx.textAlign = "left";
 
@@ -634,8 +679,8 @@ const cosmic = createCosmic(canvas, {
 
       const demoLabel = app.demo ? "STOP DEMO" : "AUTO-DEMO";
       const hudBtns = [
-        { label: "Spore Repo", color: PAL.acid, onTap: () => openLink("https://spore.customer0.dev/acoyfellow/cap-os") },
-        { label: "GitHub", color: PAL.sub, onTap: () => openLink("https://github.com/acoyfellow/cap-os") },
+        { label: "Spore Repo", icon: "spore", color: PAL.acid, onTap: () => openLink("https://spore.customer0.dev/acoyfellow/cap-os") },
+        { label: "GitHub", icon: "github", color: PAL.sub, onTap: () => openLink("https://github.com/acoyfellow/cap-os") },
         {
           label: demoLabel, active: app.demo, color: PAL.solar,
           onTap: () => {
@@ -653,7 +698,7 @@ const cosmic = createCosmic(canvas, {
         let rx = b.x + b.w - S.pad;
         for (let i = hudBtns.length - 1; i >= 0; i--) {
           const it = hudBtns[i];
-          const pw = measurePillW(ctx, it.label, 84);
+          const pw = measurePillW(ctx, it.label, 84, it.icon);
           rx -= pw;
           drawPill(ctx, api, rx, b.y + (b.h - 28) / 2, pw, 28, it.label, it);
           rx -= 10;
