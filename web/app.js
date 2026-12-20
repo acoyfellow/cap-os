@@ -7,33 +7,34 @@ const UI_FONT = '"Helvetica Neue", Helvetica, Arial, sans-serif';
 const CODE_FONT = '"Obel Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
 
 const U = {
-  ultra: "#000096",
-  navy: "#17288b",
+  ultra: "#243B6B",
+  navy: "#445D8F",
   white: "#ffffff",
-  paper: "#f8f8f8",
-  softBlue: "#d6dded",
-  cyan: "#00ffff",
-  red: "#f6001b",
-  softRed: "#ffe2e5",
-  rulePaper: "#000096",
-  ruleSoft: "rgba(0, 0, 150, 0.22)",
+  paper: "#F7F8FA",
+  softBlue: "#E3EAF4",
+  cyan: "#C5E8F7",
+  activeInk: "#16284D",
+  red: "#E02438",
+  softRed: "#FCE7E9",
+  rulePaper: "#243B6B",
+  ruleSoft: "rgba(36, 59, 107, 0.22)",
   ruleUltra: "#ffffff",
   ruleUltraSoft: "rgba(255, 255, 255, 0.35)",
 };
 
 const CODE_PAL = {
-  bg: "#d6dded",
-  gutter: "#c7d1e6",
-  line: "rgba(0, 0, 150, 0.22)",
-  ln: "#5a68a6",
-  keyword: "#000096",
-  string: "#17288b",
-  number: "#f6001b",
-  comment: "#526099",
-  fn: "#000096",
-  type: "#17288b",
-  punct: "#2f3d8a",
-  plain: "#0b1452",
+  bg: "#E3EAF4",
+  gutter: "#D5DFEE",
+  line: "rgba(36, 59, 107, 0.20)",
+  ln: "#5E739E",
+  keyword: "#16284D",
+  string: "#243B6B",
+  number: "#E02438",
+  comment: "#5C7199",
+  fn: "#16284D",
+  type: "#2F4E8A",
+  punct: "#445D8F",
+  plain: "#16284D",
 };
 
 const S = {
@@ -391,11 +392,11 @@ function drawPill(ctx, api, x, y, w, h, label, {
   } else if (active) {
     fill = U.cyan;
     stroke = U.ultra;
-    fg = U.ultra;
+    fg = U.activeInk;
   } else if (surface === "ultra") {
     fill = hovered ? U.cyan : "transparent";
     stroke = hovered ? U.cyan : U.white;
-    fg = hovered ? U.ultra : U.white;
+    fg = hovered ? U.activeInk : U.white;
   } else {
     fill = hovered ? U.ultra : U.paper;
     stroke = U.ultra;
@@ -554,7 +555,7 @@ function drawReactor(ctx, box, stepT) {
     const nx = cx + Math.cos(a) * rad;
     const ny = cy + Math.sin(a) * rad;
 
-    ctx.strokeStyle = tainted ? "rgba(255,255,255,0.4)" : "rgba(0,0,150,0.22)";
+    ctx.strokeStyle = tainted ? "rgba(255,255,255,0.4)" : "rgba(36,59,107,0.22)";
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(cx, cy);
