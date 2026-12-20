@@ -342,7 +342,7 @@ function drawIcon(ctx, icon, x, y, size, fg) {
 }
 
 function setTrack(ctx, val) {
-  if ("letterSpacing" in ctx) ctx.letterSpacing = val;
+  try { if ("letterSpacing" in ctx) ctx.letterSpacing = val; } catch {}
 }
 
 function measurePillW(ctx, label, minW = 76, icon = null) {
@@ -612,6 +612,8 @@ canvas.addEventListener("touchmove", (e) => {
 const cosmic = createCosmic(canvas, {
   render(ctx, st, api) {
     const { w, h, t, dt } = st;
+    if (w < 2 || h < 2) { setTimeout(() => cosmic.resize(), 16); return; }
+    try {
     if (dt > 0) {
       app.fpsAcc += 1 / dt;
       app.fpsN++;
@@ -1165,8 +1167,15 @@ const cosmic = createCosmic(canvas, {
       );
       ctx.restore();
     }
+    } catch (err) {
+      ctx.setTransform(st.dpr || 1, 0, 0, st.dpr || 1, 0, 0);
+      ctx.fillStyle = U.ultra; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = U.white; ctx.font = "14px monospace"; ctx.textBaseline = "top";
+      ctx.fillText("render error: " + String(err?.message || err), 24, 24);
+    }
   },
 });
+if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => cosmic.resize()).observe(canvas);
 
 document.fonts?.ready.then(() => cosmic.wake("fonts"));
 
