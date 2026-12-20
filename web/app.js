@@ -6,7 +6,6 @@ const FONT = '"Obel Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
 const PAL = {
   void: "#040609",
   panel: "rgba(9, 14, 21, 0.92)",
-  panelHi: "rgba(14, 22, 32, 0.96)",
   ink: "#f4f7f2",
   sub: "#b7c8bc",
   dim: "#7b8c80",
@@ -31,6 +30,20 @@ const CODE_PAL = {
   type: "#38bdf8",
   punct: "#94a3b8",
   plain: "#e2e8f0",
+};
+
+// Consistent spacing system — generous breathing room everywhere
+const S = {
+  pagePadY: 28,
+  pagePadBottom: 80,
+  sectionGap: 28,
+  cardGap: 18,
+  pad: 24,        // uniform inner padding on every panel & metric card
+  innerGap: 16,   // vertical gap between heading / tabs / meta / body
+  pillH: 30,
+  pillGap: 10,
+  codeLineH: 21,
+  codePad: 14,
 };
 
 const QUICKSTART = {
@@ -175,7 +188,7 @@ const app = {
   probe: "boot",
   trace: [
     "[boot] cap-os-v2 mounted on @acoyfellow/cosmic · 5 host imports",
-    "[ready] tap any syscall probe below (or AUTO-DEMO) to watch taint enforcement live.",
+    "[ready] tap any syscall probe above (or AUTO-DEMO) to watch taint enforcement live.",
   ],
   qsTab: "mcp",
   langTab: "zig",
@@ -225,7 +238,7 @@ function openLink(url, sameTab = false) {
   if (!win) window.location.assign(url);
 }
 
-function rrect(ctx, x, y, w, h, r = 4) {
+function rrect(ctx, x, y, w, h, r = 5) {
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, r);
 }
@@ -234,6 +247,28 @@ function hexRgba(hex, a) {
   const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || "");
   if (!m) return `rgba(132, 255, 78, ${a})`;
   return `rgba(${parseInt(m[1], 16)}, ${parseInt(m[2], 16)}, ${parseInt(m[3], 16)}, ${a})`;
+}
+
+function measurePillW(ctx, label, minW = 76) {
+  ctx.font = `700 11px ${FONT}`;
+  return Math.max(minW, Math.ceil(ctx.measureText(label).width) + 26);
+}
+
+// Flow-wrap a row of pills within maxW; returns { boxes: [{x,y,w,h,item}], height }
+function layoutPills(ctx, items, startX, startY, maxW, h = S.pillH, gap = S.pillGap) {
+  const boxes = [];
+  let cx = startX, cy = startY;
+  for (const item of items) {
+    const pw = Math.min(maxW, item.w || measurePillW(ctx, item.label));
+    if (cx > startX && cx + pw > startX + maxW + 1) {
+      cx = startX;
+      cy += h + gap;
+    }
+    boxes.push({ x: cx, y: cy, w: pw, h, item });
+    cx += pw + gap;
+  }
+  const height = boxes.length ? (cy - startY + h) : 0;
+  return { boxes, height };
 }
 
 function drawPill(ctx, api, x, y, w, h, label, { active = false, color = PAL.acid, onTap }) {
@@ -247,7 +282,7 @@ function drawPill(ctx, api, x, y, w, h, label, { active = false, color = PAL.aci
     ctx.shadowColor = hexRgba(color, 0.45);
     ctx.shadowBlur = pressed ? 4 : 12;
   }
-  rrect(ctx, x, y + dy, w, h, 3);
+  rrect(ctx, x, y + dy, w, h, 4);
   ctx.fillStyle = pressed
     ? hexRgba(color, 0.30)
     : hovered
@@ -261,37 +296,40 @@ function drawPill(ctx, api, x, y, w, h, label, { active = false, color = PAL.aci
   ctx.stroke();
   ctx.restore();
 
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x + 6, y + dy, Math.max(0, w - 12), h);
+  ctx.clip();
   ctx.fillStyle = hovered ? PAL.ink : active ? color : PAL.sub;
   ctx.font = `700 11px ${FONT}`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(label, x + w / 2, y + dy + h / 2 + 0.5);
+  ctx.restore();
   ctx.textAlign = "left";
+
   if (onTap) api.region({ x, y, w, h, onTap });
 }
 
 function drawReactor(ctx, box, t) {
   const cx = box.x + box.w / 2;
   const cy = box.y + box.h / 2;
-  const rad = Math.min(box.w, box.h) * 0.36;
+  const rad = Math.min(box.w, box.h) * 0.34;
   const accent = app.tainted ? PAL.crimson : app.flashColor;
 
-  // Panel backdrop
-  rrect(ctx, box.x, box.y, box.w, box.h, 4);
+  rrect(ctx, box.x, box.y, box.w, box.h, 6);
   ctx.fillStyle = "rgba(6, 10, 16, 0.9)";
   ctx.fill();
   ctx.strokeStyle = app.tainted ? "rgba(255, 59, 92, 0.55)" : PAL.line;
   ctx.lineWidth = 1;
   ctx.stroke();
 
-  // Ambient glow
   const g = ctx.createRadialGradient(cx, cy, 8, cx, cy, rad * 1.45);
   g.addColorStop(0, app.tainted ? "rgba(255,59,92,0.22)" : "rgba(132,255,78,0.16)");
   g.addColorStop(1, "rgba(0,0,0,0)");
   ctx.fillStyle = g;
   ctx.fillRect(box.x, box.y, box.w, box.h);
 
-  // Outer dashed Sentinel-style orbit
   ctx.save();
   ctx.strokeStyle = app.tainted ? "rgba(255, 59, 92, 0.5)" : "rgba(132, 255, 78, 0.32)";
   ctx.setLineDash([5, 5]);
@@ -300,7 +338,6 @@ function drawReactor(ctx, box, t) {
   ctx.arc(cx, cy, rad, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Inner shield ring
   ctx.setLineDash([2, 4]);
   ctx.lineDashOffset = t * 14;
   ctx.strokeStyle = app.tainted ? PAL.crimson : "rgba(192, 132, 252, 0.45)";
@@ -309,7 +346,6 @@ function drawReactor(ctx, box, t) {
   ctx.stroke();
   ctx.restore();
 
-  // Pulse wave on probe
   const dtPulse = t - app.pulseAt;
   if (dtPulse >= 0 && dtPulse < 1.1) {
     const pr = rad * (0.35 + dtPulse * 0.85);
@@ -323,7 +359,6 @@ function drawReactor(ctx, box, t) {
     ctx.lineWidth = 1;
   }
 
-  // 5 orbiting capability nodes + trajectory rays
   const angle0 = t * (app.tainted ? 0.35 : 0.75);
   app.nodes.forEach((name, i) => {
     const a = angle0 + (i * Math.PI * 2) / app.nodes.length;
@@ -348,15 +383,14 @@ function drawReactor(ctx, box, t) {
     ctx.font = `700 10px ${FONT}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "bottom";
-    ctx.fillText(name, nx, ny - 9);
+    ctx.fillText(name, nx, ny - 10);
   });
 
-  // Core readout
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillStyle = app.tainted ? PAL.crimson : PAL.acid;
   ctx.font = `900 28px ${FONT}`;
-  ctx.fillText("699 B", cx, cy - 8);
+  ctx.fillText("699 B", cx, cy - 9);
   ctx.fillStyle = app.tainted ? PAL.crimson : PAL.nova;
   ctx.font = `700 10px ${FONT}`;
   ctx.fillText(app.tainted ? "EGRESS SEALED (-EPERM)" : "5 CAP PRIMITIVES", cx, cy + 16);
@@ -368,7 +402,6 @@ canvas.addEventListener("pointerleave", () => {
   if (cosmic?.state?.pointer) { cosmic.state.pointer.x = -1; cosmic.state.pointer.y = -1; cosmic.state.pointer.down = false; }
 });
 
-// Smooth wheel + touch scrolling inside the canvas-native page
 canvas.addEventListener(
   "wheel",
   (e) => {
@@ -395,7 +428,6 @@ const cosmic = createCosmic(canvas, {
       if (app.fpsN >= 15) { app.fps = Math.round(app.fpsAcc / app.fpsN); app.fpsAcc = 0; app.fpsN = 0; }
     }
 
-    // Choreographed AUTO-DEMO loop (18s cycle for live video recording)
     if (app.demo) {
       if (!app.demoStart) app.demoStart = t;
       const elapsed = (t - app.demoStart) % 18;
@@ -409,43 +441,87 @@ const cosmic = createCosmic(canvas, {
       }
     }
 
-    // Background + cosmic radial washes
+    // Background + subtle cosmic radial washes
     ctx.fillStyle = PAL.void;
     ctx.fillRect(0, 0, w, h);
     const g1 = ctx.createRadialGradient(w * 0.14, 0, 20, w * 0.14, 0, 520);
-    g1.addColorStop(0, "rgba(132,255,78,0.12)");
+    g1.addColorStop(0, "rgba(132,255,78,0.10)");
     g1.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = g1;
     ctx.fillRect(0, 0, w, h);
     const g2 = ctx.createRadialGradient(w * 0.9, h * 0.15, 20, w * 0.9, h * 0.15, 480);
-    g2.addColorStop(0, app.tainted ? "rgba(255,59,92,0.16)" : "rgba(192,132,252,0.14)");
+    g2.addColorStop(0, app.tainted ? "rgba(255,59,92,0.14)" : "rgba(192,132,252,0.12)");
     g2.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = g2;
     ctx.fillRect(0, 0, w, h);
 
-    const maxW = Math.min(980, w - 32);
+    const sideMargin = w < 640 ? 20 : 40;
+    const maxW = Math.min(960, Math.max(300, w - sideMargin * 2));
     const ox = Math.floor((w - maxW) / 2);
-    const narrow = maxW < 700;
+    const innerW = maxW - S.pad * 2;
+    const narrow = maxW < 720;
 
-    // Layout tree solved by @acoyfellow/cosmic
+    // Pre-measure dynamic heights so NOTHING ever clips or crowds!
+    const qsTabItems = Object.entries(QUICKSTART).map(([k, v]) => ({ k, label: v.label }));
+    const qsTabLay = layoutPills(ctx, qsTabItems, 0, 0, innerW);
+    ctx.font = `600 11.5px ${FONT}`;
+    const qsMetaH = drawTextWrap(ctx, QUICKSTART[app.qsTab].meta, 0, 0, innerW, 18, { draw: false }).height;
+    const qsCodeH = qsTokens[app.qsTab].length * S.codeLineH + S.codePad * 2;
+    const qsPanelH = S.pad + 26 + S.innerGap + qsTabLay.height + S.innerGap + qsMetaH + S.innerGap + qsCodeH + S.pad;
+
+    const langTabItems = Object.entries(LANGS).map(([k, v]) => ({ k, label: v.label }));
+    const langTabLay = layoutPills(ctx, langTabItems, 0, 0, innerW);
+    ctx.font = `600 11.5px ${FONT}`;
+    const langMetaH = drawTextWrap(ctx, LANGS[app.langTab].meta, 0, 0, innerW, 18, { draw: false }).height;
+    const langCodeH = langTokens[app.langTab].length * S.codeLineH + S.codePad * 2;
+    const arenaPanelH = S.pad + 26 + S.innerGap + langTabLay.height + S.innerGap + langMetaH + S.innerGap + langCodeH + S.pad;
+
+    // Probe panel dynamic height
+    const stackProbes = innerW < 640;
+    const probeBtnRowH = stackProbes ? 3 * 36 + 2 * 10 : 36;
+    ctx.font = `500 11.5px ${FONT}`;
+    let traceInnerH = 0;
+    for (const line of app.trace) {
+      traceInnerH += drawTextWrap(ctx, line, 0, 0, innerW - 32, 20, { draw: false }).height + 4;
+    }
+    const traceBoxH = Math.max(110, traceInnerH + 28);
+    const probeHeadH = narrow ? 46 : 26;
+    const probePanelH = S.pad + probeHeadH + S.innerGap + probeBtnRowH + S.innerGap + traceBoxH + S.pad;
+
+    // Hero dynamic height
+    const heroColW = narrow ? maxW : Math.floor((maxW - S.cardGap) * (1.35 / 2.35));
+    ctx.font = `400 13px ${FONT}`;
+    const heroCopyText = "699-byte capability-native Plan 9 Wasm kernel + zero-dep MCP sandbox. Touch .env and network egress slams shut (-EPERM) for the life of the isolate.";
+    const heroDescH = drawTextWrap(ctx, heroCopyText, 0, 0, heroColW - 8, 21, { draw: false }).height;
+    const heroPills = [
+      { label: "llms.txt", url: "llms.txt", color: PAL.nova, same: true },
+      { label: "SKILL.md", url: "SKILL.md", color: PAL.nova, same: true },
+      { label: "cap-os.mjs", url: "runtime/cap-os.mjs", color: PAL.acid, same: true },
+    ];
+    const heroPillLay = layoutPills(ctx, heroPills, 0, 0, heroColW, 32, 10);
+    const titleH = narrow ? 96 : 120;
+    const heroCopyH = Math.max(264, 24 + titleH + 14 + heroDescH + 22 + heroPillLay.height + 8);
+
+    const hudH = narrow ? 84 : 52;
+
     const tree = col(
-      { gap: 14, pad: [16, 0, 48, 0] },
-      { id: "hud", h: narrow ? 56 : 40 },
+      { gap: S.sectionGap, pad: [S.pagePadY, 0, S.pagePadBottom, 0] },
+      { id: "hud", h: hudH },
       row(
-        { gap: 16, stackBelow: 720 },
-        { id: "heroCopy", grow: 1.35, h: narrow ? 220 : 250 },
-        { id: "reactor", grow: 1, h: 250 }
+        { gap: S.cardGap, stackBelow: 720 },
+        { id: "heroCopy", grow: 1.35, h: heroCopyH },
+        { id: "reactor", grow: 1, h: Math.max(264, heroCopyH) }
       ),
       row(
-        { gap: 12, stackBelow: 600 },
-        { id: "mSize", grow: 1, h: 88 },
-        { id: "mCompile", grow: 1, h: 88 },
-        { id: "mTests", grow: 1, h: 88 }
+        { gap: S.cardGap, stackBelow: 620 },
+        { id: "mSize", grow: 1, h: 112 },
+        { id: "mCompile", grow: 1, h: 112 },
+        { id: "mTests", grow: 1, h: 112 }
       ),
-      { id: "quickstart", h: 255 },
-      { id: "probes", h: narrow ? 295 : 230 },
-      { id: "arena", h: 285 },
-      { id: "footer", h: 36 }
+      { id: "quickstart", h: qsPanelH },
+      { id: "probes", h: probePanelH },
+      { id: "arena", h: arenaPanelH },
+      { id: "footer", h: 40 }
     );
 
     const lay = solveLayout(tree, { x: ox, y: 0, w: maxW });
@@ -460,7 +536,7 @@ const cosmic = createCosmic(canvas, {
     // --- HUD BAR ---
     {
       const b = B("hud");
-      rrect(ctx, b.x, b.y, b.w, b.h, 4);
+      rrect(ctx, b.x, b.y, b.w, b.h, 6);
       ctx.fillStyle = PAL.panel;
       ctx.fill();
       ctx.strokeStyle = PAL.line;
@@ -469,68 +545,67 @@ const cosmic = createCosmic(canvas, {
       ctx.fillStyle = PAL.acid;
       ctx.font = `700 11px ${FONT}`;
       ctx.textBaseline = "middle";
-      ctx.fillText(`CAP-OS // COSMIC · ABI v2 · ${app.fps} FPS`, b.x + 12, b.y + (narrow ? 16 : b.h / 2));
+      ctx.fillText(
+        `CAP-OS // COSMIC · ABI v2 · ${app.fps} FPS`,
+        b.x + S.pad,
+        narrow ? b.y + 22 : b.y + b.h / 2
+      );
 
       const demoLabel = app.demo ? "STOP DEMO" : "AUTO-DEMO";
-      const rx = b.x + b.w - 10;
-      const py = b.y + (narrow ? 28 : 8);
-      drawPill(ctx, api, rx - 94, py, 94, 24, demoLabel, {
-        active: app.demo,
-        color: PAL.solar,
-        onTap: () => {
-          app.demo = !app.demo;
-          app.demoStart = t;
-          app.demoBeat = -1;
-          if (!app.demo) rebootIsolate(t);
+      const hudBtns = [
+        { label: "Spore Repo", color: PAL.acid, onTap: () => openLink("https://spore.customer0.dev/acoyfellow/cap-os") },
+        { label: "GitHub", color: PAL.sub, onTap: () => openLink("https://github.com/acoyfellow/cap-os") },
+        {
+          label: demoLabel, active: app.demo, color: PAL.solar,
+          onTap: () => {
+            app.demo = !app.demo;
+            app.demoStart = t;
+            app.demoBeat = -1;
+            if (!app.demo) rebootIsolate(t);
+          },
         },
-      });
-      drawPill(ctx, api, rx - 186, py, 84, 24, "GitHub", {
-        onTap: () => openLink("https://github.com/acoyfellow/cap-os"),
-      });
-      drawPill(ctx, api, rx - 294, py, 100, 24, "Spore Repo", {
-        color: PAL.acid,
-        onTap: () => openLink("https://spore.customer0.dev/acoyfellow/cap-os"),
-      });
+      ];
+      if (narrow) {
+        const hl = layoutPills(ctx, hudBtns, b.x + S.pad, b.y + 42, b.w - S.pad * 2, 28, 8);
+        for (const p of hl.boxes) drawPill(ctx, api, p.x, p.y, p.w, p.h, p.item.label, p.item);
+      } else {
+        let rx = b.x + b.w - S.pad;
+        for (let i = hudBtns.length - 1; i >= 0; i--) {
+          const it = hudBtns[i];
+          const pw = measurePillW(ctx, it.label, 84);
+          rx -= pw;
+          drawPill(ctx, api, rx, b.y + (b.h - 28) / 2, pw, 28, it.label, it);
+          rx -= 10;
+        }
+      }
     }
 
     // --- HERO COPY ---
     {
       const b = B("heroCopy");
+      ctx.textBaseline = "top";
       ctx.fillStyle = PAL.solar;
       ctx.font = `700 11px ${FONT}`;
-      ctx.textBaseline = "top";
-      ctx.fillText("COSMIC CANVAS · CAPABILITY MICROKERNEL", b.x, b.y + 8);
+      ctx.fillText("COSMIC CANVAS · CAPABILITY MICROKERNEL", b.x, b.y + 4);
 
       ctx.fillStyle = PAL.ink;
-      ctx.font = `900 ${narrow ? 30 : 42}px ${FONT}`;
+      ctx.font = `900 ${narrow ? 32 : 42}px ${FONT}`;
       ctx.fillText("KILL THE", b.x, b.y + 28);
       ctx.fillStyle = PAL.acid;
-      ctx.fillText("300 SYSCALLS", b.x, b.y + (narrow ? 62 : 76));
+      ctx.fillText("300 SYSCALLS", b.x, b.y + (narrow ? 66 : 78));
 
       ctx.fillStyle = PAL.sub;
       ctx.font = `400 13px ${FONT}`;
-      drawTextWrap(
-        ctx,
-        "699-byte capability-native Plan 9 Wasm kernel + zero-dep MCP sandbox. Touch .env and network egress slams shut (-EPERM) for the life of the isolate.",
-        b.x,
-        b.y + (narrow ? 104 : 132),
-        b.w - 8,
-        19
-      );
+      const descY = b.y + (narrow ? 114 : 138);
+      const dm = drawTextWrap(ctx, heroCopyText, b.x, descY, b.w - 8, 21);
 
-      const ly = b.y + b.h - 32;
-      drawPill(ctx, api, b.x, ly, 92, 28, "llms.txt", {
-        color: PAL.nova,
-        onTap: () => openLink("llms.txt", true),
-      });
-      drawPill(ctx, api, b.x + 100, ly, 92, 28, "SKILL.md", {
-        color: PAL.nova,
-        onTap: () => openLink("SKILL.md", true),
-      });
-      drawPill(ctx, api, b.x + 200, ly, 128, 28, "cap-os.mjs", {
-        color: PAL.acid,
-        onTap: () => openLink("runtime/cap-os.mjs", true),
-      });
+      const pl = layoutPills(ctx, heroPills, b.x, descY + dm.height + 22, b.w, 32, 10);
+      for (const p of pl.boxes) {
+        drawPill(ctx, api, p.x, p.y, p.w, p.h, p.item.label, {
+          color: p.item.color,
+          onTap: () => openLink(p.item.url, p.item.same),
+        });
+      }
     }
 
     // --- ORBITAL REACTOR ---
@@ -539,47 +614,56 @@ const cosmic = createCosmic(canvas, {
     // --- METRICS ---
     const metrics = [
       ["mSize", "ZIG / C KERNEL (GZIP-9)", "699–707 B", "vs 1,784,360 B Linux", PAL.acid],
-      ["mCompile", "V8 WASM COMPILE", "~1.0 ms", "cold · 0.03 ms warm · node v26", PAL.nova],
-      ["mTests", "CONFORMANCE + MCP", "118 / 118", "113 Kernel/Gate + 5 Runtime/MCP", PAL.solar],
+      ["mCompile", "V8 WASM COMPILE", "~1.0 ms", "cold · 0.03 ms warm", PAL.nova],
+      ["mTests", "CONFORMANCE + MCP", "118 / 118", "113 Kernel + 5 Runtime", PAL.solar],
     ];
     for (const [id, k, v, sub, colr] of metrics) {
       const b = B(id);
-      rrect(ctx, b.x, b.y, b.w, b.h, 4);
+      rrect(ctx, b.x, b.y, b.w, b.h, 6);
       ctx.fillStyle = PAL.panel;
       ctx.fill();
       ctx.strokeStyle = PAL.lineMuted;
       ctx.stroke();
       ctx.fillStyle = colr;
-      ctx.fillRect(b.x, b.y, b.w, 2);
+      ctx.fillRect(b.x + 1, b.y + 1, b.w - 2, 2);
 
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(b.x + S.pad, b.y, b.w - S.pad * 2, b.h);
+      ctx.clip();
       ctx.textBaseline = "top";
       ctx.fillStyle = PAL.dim;
-      ctx.font = `700 10px ${FONT}`;
-      ctx.fillText(k, b.x + 12, b.y + 12);
+      ctx.font = `700 10.5px ${FONT}`;
+      ctx.fillText(k, b.x + S.pad, b.y + 20);
       ctx.fillStyle = colr;
-      ctx.font = `900 22px ${FONT}`;
-      ctx.fillText(v, b.x + 12, b.y + 30);
+      ctx.font = `900 24px ${FONT}`;
+      ctx.fillText(v, b.x + S.pad, b.y + 42);
       ctx.fillStyle = PAL.dim;
       ctx.font = `400 11px ${FONT}`;
-      ctx.fillText(sub, b.x + 12, b.y + 62);
+      ctx.fillText(sub, b.x + S.pad, b.y + 78);
+      ctx.restore();
     }
 
     // --- POINT YOUR AGENT HERE (QUICKSTART) ---
     {
       const b = B("quickstart");
-      rrect(ctx, b.x, b.y, b.w, b.h, 4);
+      const ix = b.x + S.pad;
+      const iw = b.w - S.pad * 2;
+      rrect(ctx, b.x, b.y, b.w, b.h, 6);
       ctx.fillStyle = PAL.panel;
       ctx.fill();
       ctx.strokeStyle = PAL.line;
       ctx.stroke();
 
+      let y = b.y + S.pad;
       ctx.textBaseline = "top";
       ctx.fillStyle = PAL.ink;
       ctx.font = `800 13px ${FONT}`;
-      ctx.fillText("POINT YOUR AGENT HERE", b.x + 14, b.y + 14);
+      ctx.fillText("POINT YOUR AGENT HERE", ix, y + 4);
 
       const copyTxt = t < app.copiedUntil ? "COPIED" : "COPY SNIPPET";
-      drawPill(ctx, api, b.x + b.w - 122, b.y + 10, 108, 24, copyTxt, {
+      const cw = measurePillW(ctx, copyTxt, 112);
+      drawPill(ctx, api, ix + iw - cw, y - 2, cw, 28, copyTxt, {
         active: true,
         color: PAL.acid,
         onTap: () => {
@@ -587,78 +671,105 @@ const cosmic = createCosmic(canvas, {
           app.copiedUntil = t + 1.5;
         },
       });
+      y += 26 + S.innerGap;
 
-      let tx = b.x + 14;
-      for (const [k, v] of Object.entries(QUICKSTART)) {
-        const tw = Math.max(88, v.label.length * 7.4 + 18);
-        drawPill(ctx, api, tx, b.y + 42, tw, 24, v.label, {
-          active: app.qsTab === k,
+      const tl = layoutPills(ctx, qsTabItems, ix, y, iw);
+      for (const p of tl.boxes) {
+        drawPill(ctx, api, p.x, p.y, p.w, p.h, p.item.label, {
+          active: app.qsTab === p.item.k,
           color: PAL.acid,
-          onTap: () => { app.qsTab = k; },
+          onTap: () => { app.qsTab = p.item.k; },
         });
-        tx += tw + 8;
       }
+      y += tl.height + S.innerGap;
 
       ctx.fillStyle = PAL.solar;
-      ctx.font = `700 11px ${FONT}`;
-      ctx.fillText(QUICKSTART[app.qsTab].meta, b.x + 14, b.y + 74);
+      ctx.font = `600 11.5px ${FONT}`;
+      const mm = drawTextWrap(ctx, QUICKSTART[app.qsTab].meta, ix, y, iw, 18);
+      y += mm.height + S.innerGap;
 
-      const cb = { x: b.x + 14, y: b.y + 96, w: b.w - 28, h: b.h - 110 };
-      rrect(ctx, cb.x, cb.y, cb.w, cb.h, 3);
+      const cb = { x: ix, y, w: iw, h: qsCodeH };
+      rrect(ctx, cb.x, cb.y, cb.w, cb.h, 4);
       ctx.fillStyle = CODE_PAL.bg;
       ctx.fill();
       ctx.strokeStyle = PAL.lineMuted;
       ctx.stroke();
-      drawCode(ctx, qsTokens[app.qsTab], cb, { font: `500 11.5px ${FONT}`, lineH: 18, pad: 8, pal: CODE_PAL });
+      drawCode(ctx, qsTokens[app.qsTab], cb, {
+        font: `500 11.5px ${FONT}`,
+        lineH: S.codeLineH,
+        pad: S.codePad,
+        pal: CODE_PAL,
+      });
     }
 
     // --- INTERACTIVE CAPABILITY REACTOR PROBES ---
     {
       const b = B("probes");
-      rrect(ctx, b.x, b.y, b.w, b.h, 4);
+      const ix = b.x + S.pad;
+      const iw = b.w - S.pad * 2;
+      rrect(ctx, b.x, b.y, b.w, b.h, 6);
       ctx.fillStyle = PAL.panel;
       ctx.fill();
       ctx.strokeStyle = app.tainted ? "rgba(255,59,92,0.5)" : PAL.line;
       ctx.stroke();
 
+      let y = b.y + S.pad;
       ctx.textBaseline = "top";
       ctx.fillStyle = PAL.ink;
       ctx.font = `800 13px ${FONT}`;
-      ctx.fillText("INTERACTIVE CAPABILITY REACTOR", b.x + 14, b.y + 14);
+      ctx.fillText("INTERACTIVE CAPABILITY REACTOR", ix, y + 4);
 
       const badge = app.tainted ? "ISOLATE: TAINTED (NET LOCKED)" : "ISOLATE: CLEAN";
       ctx.fillStyle = app.tainted ? PAL.crimson : PAL.acid;
       ctx.font = `700 11px ${FONT}`;
-      ctx.textAlign = "right";
-      ctx.fillText(badge, b.x + b.w - (app.tainted ? 116 : 14), b.y + 16);
-      ctx.textAlign = "left";
-
-      if (app.tainted) {
-        drawPill(ctx, api, b.x + b.w - 106, b.y + 10, 92, 24, "REBOOT", {
-          color: PAL.solar,
-          onTap: () => rebootIsolate(t),
-        });
+      if (narrow) {
+        ctx.fillText(badge, ix, y + 26);
+        if (app.tainted) {
+          drawPill(ctx, api, ix + iw - 92, y + 18, 92, 26, "REBOOT", {
+            color: PAL.solar,
+            onTap: () => rebootIsolate(t),
+          });
+        }
+      } else {
+        ctx.textAlign = "right";
+        ctx.fillText(badge, ix + iw - (app.tainted ? 104 : 0), y + 6);
+        ctx.textAlign = "left";
+        if (app.tainted) {
+          drawPill(ctx, api, ix + iw - 92, y - 2, 92, 28, "REBOOT", {
+            color: PAL.solar,
+            onTap: () => rebootIsolate(t),
+          });
+        }
       }
+      y += probeHeadH + S.innerGap;
 
       const btns = [
         ["copy", "1. COPY HELLO → OUT", PAL.acid],
         ["shadow", "2. READ /etc/shadow", PAL.solar],
         ["exfil", "3. EXFIL SECRET → NET (net=0)", PAL.crimson],
       ];
-      const bw = narrow ? b.w - 28 : (b.w - 44) / 3;
-      btns.forEach(([k, label, colr], i) => {
-        const bx = narrow ? b.x + 14 : b.x + 14 + i * (bw + 8);
-        const by = narrow ? b.y + 44 + i * 34 : b.y + 44;
-        drawPill(ctx, api, bx, by, bw, 28, label, {
-          active: app.probe === k,
-          color: colr,
-          onTap: () => runProbe(k, t),
+      if (stackProbes) {
+        btns.forEach(([k, label, colr], i) => {
+          drawPill(ctx, api, ix, y + i * 46, iw, 36, label, {
+            active: app.probe === k,
+            color: colr,
+            onTap: () => runProbe(k, t),
+          });
         });
-      });
+      } else {
+        const bw = (iw - 20) / 3;
+        btns.forEach(([k, label, colr], i) => {
+          drawPill(ctx, api, ix + i * (bw + 10), y, bw, 36, label, {
+            active: app.probe === k,
+            color: colr,
+            onTap: () => runProbe(k, t),
+          });
+        });
+      }
+      y += probeBtnRowH + S.innerGap;
 
-      const ty = narrow ? b.y + 150 : b.y + 84;
-      const tb = { x: b.x + 14, y: ty, w: b.w - 28, h: b.y + b.h - ty - 12 };
-      rrect(ctx, tb.x, tb.y, tb.w, tb.h, 3);
+      const tb = { x: ix, y, w: iw, h: traceBoxH };
+      rrect(ctx, tb.x, tb.y, tb.w, tb.h, 4);
       ctx.fillStyle = "#030508";
       ctx.fill();
       ctx.strokeStyle = PAL.lineMuted;
@@ -667,47 +778,58 @@ const cosmic = createCosmic(canvas, {
       ctx.font = `500 11.5px ${FONT}`;
       ctx.fillStyle = app.tainted ? "#fda4af" : "#b9f8a0";
       ctx.textBaseline = "top";
-      app.trace.forEach((line, i) => {
-        ctx.fillText(line, tb.x + 10, tb.y + 10 + i * 20, tb.w - 20);
-      });
+      let ty = tb.y + 14;
+      for (const line of app.trace) {
+        const lm = drawTextWrap(ctx, line, tb.x + 16, ty, tb.w - 32, 20);
+        ty += lm.height + 4;
+      }
     }
 
     // --- 4-LANGUAGE KERNEL ARENA ---
     {
       const b = B("arena");
-      rrect(ctx, b.x, b.y, b.w, b.h, 4);
+      const ix = b.x + S.pad;
+      const iw = b.w - S.pad * 2;
+      rrect(ctx, b.x, b.y, b.w, b.h, 6);
       ctx.fillStyle = PAL.panel;
       ctx.fill();
       ctx.strokeStyle = PAL.line;
       ctx.stroke();
 
+      let y = b.y + S.pad;
       ctx.textBaseline = "top";
       ctx.fillStyle = PAL.ink;
       ctx.font = `800 13px ${FONT}`;
-      ctx.fillText("4-LANGUAGE KERNEL ARENA · SAME 5-SYSCALL ABI", b.x + 14, b.y + 14);
+      ctx.fillText("4-LANGUAGE KERNEL ARENA · SAME 5-SYSCALL ABI", ix, y + 4);
+      y += 26 + S.innerGap;
 
-      let tx = b.x + 14;
-      for (const [k, v] of Object.entries(LANGS)) {
-        const tw = Math.max(76, v.label.length * 7.4 + 18);
-        drawPill(ctx, api, tx, b.y + 42, tw, 24, v.label, {
-          active: app.langTab === k,
+      const tl = layoutPills(ctx, langTabItems, ix, y, iw);
+      for (const p of tl.boxes) {
+        drawPill(ctx, api, p.x, p.y, p.w, p.h, p.item.label, {
+          active: app.langTab === p.item.k,
           color: PAL.nova,
-          onTap: () => { app.langTab = k; },
+          onTap: () => { app.langTab = p.item.k; },
         });
-        tx += tw + 8;
       }
+      y += tl.height + S.innerGap;
 
       ctx.fillStyle = PAL.solar;
-      ctx.font = `700 11px ${FONT}`;
-      ctx.fillText(LANGS[app.langTab].meta, b.x + 14, b.y + 74);
+      ctx.font = `600 11.5px ${FONT}`;
+      const mm = drawTextWrap(ctx, LANGS[app.langTab].meta, ix, y, iw, 18);
+      y += mm.height + S.innerGap;
 
-      const cb = { x: b.x + 14, y: b.y + 96, w: b.w - 28, h: b.h - 110 };
-      rrect(ctx, cb.x, cb.y, cb.w, cb.h, 3);
+      const cb = { x: ix, y, w: iw, h: langCodeH };
+      rrect(ctx, cb.x, cb.y, cb.w, cb.h, 4);
       ctx.fillStyle = CODE_PAL.bg;
       ctx.fill();
       ctx.strokeStyle = PAL.lineMuted;
       ctx.stroke();
-      drawCode(ctx, langTokens[app.langTab], cb, { font: `500 11.5px ${FONT}`, lineH: 18, pad: 8, pal: CODE_PAL });
+      drawCode(ctx, langTokens[app.langTab], cb, {
+        font: `500 11.5px ${FONT}`,
+        lineH: S.codeLineH,
+        pad: S.codePad,
+        pal: CODE_PAL,
+      });
     }
 
     // --- FOOTER ---
@@ -715,15 +837,21 @@ const cosmic = createCosmic(canvas, {
       const b = B("footer");
       ctx.fillStyle = PAL.dim;
       ctx.font = `600 11px ${FONT}`;
-      ctx.textBaseline = "middle";
-      ctx.fillText("RENDERED 100% ON CANVAS BY @acoyfellow/cosmic · OBEL MONO (SIL OFL 1.1) · SPORE + GITHUB", b.x, b.y + b.h / 2);
+      ctx.textBaseline = "top";
+      drawTextWrap(
+        ctx,
+        "RENDERED 100% ON CANVAS BY @acoyfellow/cosmic · OBEL MONO (SIL OFL 1.1) · SPORE + GITHUB",
+        b.x,
+        b.y + 4,
+        b.w,
+        18
+      );
     }
   },
 });
 
 document.fonts?.ready.then(() => cosmic.wake("fonts"));
 
-// Agent-steerable surface (same pattern as cosmic.customer0.dev)
 window.__cosmic = {
   state: () => ({
     framework: "@acoyfellow/cosmic",
@@ -734,6 +862,7 @@ window.__cosmic = {
     langTab: app.langTab,
     demo: app.demo,
     scrollY: app.scrollY,
+    maxScroll: app.maxScroll,
     fps: app.fps,
   }),
   probe: (k) => { runProbe(k); cosmic.wake("agent"); return window.__cosmic.state(); },
