@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>CAP-OS // 669-BYTE COSMIC ISOLATE KERNEL</title>
+  <title>CAP-OS // 699-BYTE COSMIC ISOLATE KERNEL</title>
   <!-- Obel Mono (SIL OFL 1.1): https://typographic.systems/obel-mono -->
   <link rel="stylesheet" href="fonts/obel-mono.css" />
   <style>
@@ -179,6 +179,19 @@
     .tok-num { color: #ff9f1c; }
     .tok-com { color: #64748b; font-style: italic; }
     .tok-attr { color: #f472b6; }
+    .onboard-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+    .copy-btn {
+      appearance: none; cursor: pointer; background: rgba(132,255,78,0.12); color: var(--acid);
+      border: 1px solid rgba(132,255,78,0.45); border-radius: 3px; padding: 6px 10px;
+      font: 700 11px/1 var(--mono); text-transform: uppercase; letter-spacing: 0.06em;
+    }
+    .copy-btn:hover { background: rgba(132,255,78,0.22); }
+    .agent-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; font: 600 11px/1.2 var(--mono); }
+    .agent-links a {
+      color: var(--nova); text-decoration: none; border: 1px solid rgba(192,132,252,0.35);
+      background: rgba(192,132,252,0.08); padding: 5px 9px; border-radius: 3px;
+    }
+    .agent-links a:hover { border-color: var(--nova); background: rgba(192,132,252,0.16); }
   </style>
 </head>
 <body>
@@ -195,7 +208,7 @@
           <h1>KILL THE <span class="acid">300 SYSCALLS</span></h1>
           <p class="manifesto">
             What happens when you stop pretending a V8 Isolate is a 1991 desktop PC?
-            You get a <strong>669-byte</strong> (gzip) capability-native Plan 9 kernel that compiles in
+            You get a <strong>699-byte</strong> (gzip) capability-native Plan 9 kernel that compiles in
             <strong>~1 ms cold</strong> and slams network egress shut the microsecond a secret is touched,
             with no guest-callable reset, path-derived net policy, and an authoritative host latch.
           </p>
@@ -213,7 +226,7 @@
         <div class="reactor-box">
           <canvas id="orbit" width="260" height="260"></canvas>
           <div class="reactor-core">
-            <div class="core-num" id="core-size">669 B</div>
+            <div class="core-num" id="core-size">699 B</div>
             <div class="core-sub" id="core-state">5 CAP PRIMITIVES</div>
           </div>
         </div>
@@ -223,7 +236,7 @@
     <section class="metrics">
       <div class="m-card">
         <div class="m-k">Zig / C Kernel (gzip-9)</div>
-        <div class="m-v" style="color:var(--acid)">669–690 B</div>
+        <div class="m-v" style="color:var(--acid)">669–707 B</div>
         <div class="m-s">vs 1,784,360 B Linux</div>
       </div>
       <div class="m-card nova">
@@ -233,8 +246,30 @@
       </div>
       <div class="m-card solar">
         <div class="m-k">Conformance Suite</div>
-        <div class="m-v" style="color:var(--solar)">101 / 101 PASS</div>
-        <div class="m-s">Taint · Traversal · Bounds · Gate</div>
+        <div class="m-v" style="color:var(--solar)">117 / 117 PASS</div>
+        <div class="m-s">113 Kernel/Gate + 4 Runtime/MCP</div>
+      </div>
+    </section>
+
+    <section class="panel" id="quickstart">
+      <div class="panel-head">
+        <h2>Point Your Agent Here</h2>
+        <span class="badge">ZERO-DEP · 30s SETUP</span>
+      </div>
+      <div class="onboard-bar">
+        <div class="lang-tabs" style="margin-bottom:0;" role="tablist">
+          <button class="ltab active" data-qs="mcp">MCP (Claude / Cursor / Pi)</button>
+          <button class="ltab" data-qs="js">JS / Cloudflare Worker</button>
+          <button class="ltab" data-qs="prompt">Agent Prompt</button>
+        </div>
+        <button class="copy-btn" id="qs-copy" type="button">Copy Snippet</button>
+      </div>
+      <div class="lang-meta" id="qs-meta"></div>
+      <pre class="code" id="qs-code"></pre>
+      <div class="agent-links">
+        <a href="llms.txt" target="_blank" rel="noreferrer">llms.txt</a>
+        <a href="SKILL.md" target="_blank" rel="noreferrer">SKILL.md</a>
+        <a href="runtime/cap-os.mjs" target="_blank" rel="noreferrer">runtime/cap-os.mjs</a>
       </div>
     </section>
 
@@ -283,9 +318,74 @@
   </div>
 
   <script>
+    const QUICKSTART = {
+      mcp: {
+        meta: "Drop into Claude Code, Cursor, Pi, or OpenCode MCP config · seals cap_fetch (-EPERM) the instant .env is read",
+        raw: `{
+  "mcpServers": {
+    "cap-os": {
+      "command": "npx",
+      "args": ["-y", "github:acoyfellow/cap-os", "mcp", "--root", ".", "--net", "api.github.com"]
+    }
+  }
+}`,
+        html: `{
+  <span class="tok-str">"mcpServers"</span>: {
+    <span class="tok-str">"cap-os"</span>: {
+      <span class="tok-str">"command"</span>: <span class="tok-str">"npx"</span>,
+      <span class="tok-str">"args"</span>: [<span class="tok-str">"-y"</span>, <span class="tok-str">"github:acoyfellow/cap-os"</span>, <span class="tok-str">"mcp"</span>, <span class="tok-str">"--root"</span>, <span class="tok-str">"."</span>, <span class="tok-str">"--net"</span>, <span class="tok-str">"api.github.com"</span>]
+    }
+  }
+}`
+      },
+      js: {
+        meta: "Zero dependencies · runs in Node.js, Bun, and Cloudflare Workers (VFS mode uses no Node builtins)",
+        raw: `import { createCapSandbox } from "./runtime/cap-os.mjs";
+
+const box = await createCapSandbox({
+  vfs: { "/notes.txt": "hello", "/.env": "TOKEN=sk-secret" }, // or root: "."
+  allowNet: ["api.github.com"],
+});
+await box.fetch("https://api.github.com/zen"); // ok (clean)
+box.read("/.env");                              // latches sticky taint
+await box.fetch("https://api.github.com/zen"); // { ok: false, errno: -1 (-EPERM) }`,
+        html: `<span class="tok-kw">import</span> { <span class="tok-fn">createCapSandbox</span> } <span class="tok-kw">from</span> <span class="tok-str">"./runtime/cap-os.mjs"</span>;
+
+<span class="tok-kw">const</span> box = <span class="tok-kw">await</span> <span class="tok-fn">createCapSandbox</span>({
+  vfs: { <span class="tok-str">"/notes.txt"</span>: <span class="tok-str">"hello"</span>, <span class="tok-str">"/.env"</span>: <span class="tok-str">"TOKEN=sk-secret"</span> }, <span class="tok-com">// or root: "."</span>
+  allowNet: [<span class="tok-str">"api.github.com"</span>],
+});
+<span class="tok-kw">await</span> box.<span class="tok-fn">fetch</span>(<span class="tok-str">"https://api.github.com/zen"</span>); <span class="tok-com">// ok (clean)</span>
+box.<span class="tok-fn">read</span>(<span class="tok-str">"/.env"</span>);                              <span class="tok-com">// latches sticky taint</span>
+<span class="tok-kw">await</span> box.<span class="tok-fn">fetch</span>(<span class="tok-str">"https://api.github.com/zen"</span>); <span class="tok-com">// { ok: false, errno: -1 (-EPERM) }</span>`
+      },
+      prompt: {
+        meta: "Paste this into any coding agent — it fetches llms.txt and wires cap-os into your repo automatically",
+        raw: `Read https://spore.customer0.dev/apps/acoyfellow/cap-os/llms.txt and add cap-os as a taint-enforced MCP sandbox (or createCapSandbox wrapper) for any tools in this repo that touch .env or secrets.`,
+        html: `<span class="tok-fn">Read</span> <span class="tok-str">https://spore.customer0.dev/apps/acoyfellow/cap-os/llms.txt</span> and add <span class="tok-kw">cap-os</span> as a taint-enforced MCP sandbox (or <span class="tok-fn">createCapSandbox</span> wrapper) for any tools in this repo that touch <span class="tok-str">.env</span> or secrets.`
+      }
+    };
+    let activeQs = "mcp";
+    const qsMeta = document.getElementById("qs-meta");
+    const qsCode = document.getElementById("qs-code");
+    const qsCopy = document.getElementById("qs-copy");
+    function setQs(k) {
+      activeQs = k;
+      qsMeta.textContent = QUICKSTART[k].meta;
+      qsCode.innerHTML = QUICKSTART[k].html;
+      document.querySelectorAll("[data-qs]").forEach((b) => b.classList.toggle("active", b.dataset.qs === k));
+    }
+    document.querySelectorAll("[data-qs]").forEach((b) => (b.onclick = () => setQs(b.dataset.qs)));
+    qsCopy.onclick = async () => {
+      try { await navigator.clipboard.writeText(QUICKSTART[activeQs].raw); qsCopy.textContent = "Copied"; }
+      catch { qsCopy.textContent = "Copy failed"; }
+      setTimeout(() => { qsCopy.textContent = "Copy Snippet"; }, 1400);
+    };
+    setQs("mcp");
+
     const LANGS = {
       zig: {
-        meta: "build/kernel-zig.wasm · 1,094 B raw · 690 B gzip-9 · ~1.0 ms cold / 0.035 ms warm · 48/48 PASS",
+        meta: "build/kernel-zig.wasm · 1,133 B raw · 707 B gzip-9 · ~1.0 ms cold / 0.035 ms warm · 52/52 PASS",
         html: `<span class="tok-com">// net sink derived from the canonical path — never a guest flag</span>
 <span class="tok-kw">fn</span> <span class="tok-fn">isNet</span>(ptr: [*]<span class="tok-kw">const</span> <span class="tok-ty">u8</span>, len: <span class="tok-ty">u32</span>) <span class="tok-ty">bool</span> {
     <span class="tok-kw">const</span> pre = <span class="tok-str">"/mnt/net"</span>;
@@ -305,7 +405,7 @@
 }`
       },
       c: {
-        meta: "build/kernel-c.wasm · 1,099 B raw · 669 B gzip-9 · ~1.0 ms cold / 0.03 ms warm · 48/48 PASS",
+        meta: "build/kernel-c.wasm · 1,189 B raw · 699 B gzip-9 · ~1.0 ms cold / 0.03 ms warm · 52/52 PASS",
         html: `<span class="tok-kw">static</span> <span class="tok-ty">int32_t</span> <span class="tok-fn">check_path</span>(<span class="tok-kw">const</span> <span class="tok-ty">uint8_t</span> *ptr, <span class="tok-ty">uint32_t</span> len) {
   <span class="tok-kw">if</span> (len == <span class="tok-num">0</span>) <span class="tok-kw">return</span> EINVAL;
   <span class="tok-kw">if</span> (len &gt; MAX_PATH) <span class="tok-kw">return</span> ENAMETOOLONG;
@@ -355,9 +455,9 @@
     function setLang(k) {
       metaEl.textContent = LANGS[k].meta;
       codeEl.innerHTML = LANGS[k].html;
-      document.querySelectorAll(".ltab").forEach((b) => b.classList.toggle("active", b.dataset.lang === k));
+      document.querySelectorAll("[data-lang]").forEach((b) => b.classList.toggle("active", b.dataset.lang === k));
     }
-    document.querySelectorAll(".ltab").forEach((b) => (b.onclick = () => setLang(b.dataset.lang)));
+    document.querySelectorAll("[data-lang]").forEach((b) => (b.onclick = () => setLang(b.dataset.lang)));
     setLang("zig");
 
     let tainted = false;

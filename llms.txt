@@ -1,0 +1,81 @@
+# cap-os
+
+> Zero-dependency capability-native Plan 9 microkernel (699 B gzip Wasm), sticky-taint sandbox runtime, and stdio MCP server for AI agents.
+
+Live site: https://spore.customer0.dev/apps/acoyfellow/cap-os/
+Canonical repo: https://spore.customer0.dev/acoyfellow/cap-os
+GitHub mirror: https://github.com/acoyfellow/cap-os
+Runtime ESM: https://spore.customer0.dev/apps/acoyfellow/cap-os/runtime/cap-os.mjs
+Agent Skill: https://spore.customer0.dev/apps/acoyfellow/cap-os/SKILL.md
+
+## Why use cap-os
+
+Give an AI agent access to a project directory and secrets (`.env`, `*.pem`, `*.key`, `/mnt/secret/*`) without risking prompt-injected data exfiltration:
+- ~1 ms cold start, zero Docker/containers, zero npm dependencies.
+- Reading any secret-matched path permanently latches **sticky taint** in the host layer (no guest-callable reset exists).
+- Once tainted, all outbound network (`cap_fetch` and `/mnt/net/*` writes) fails closed with `-EPERM` (-1) for the lifetime of the instance.
+- Symlink escapes, `..` traversal, NUL/backslash paths, and non-allowlisted hosts fail closed with `-EACCES` (-13).
+
+## Quickstart 1: Add as an MCP server (Claude Code / Cursor / Pi / OpenCode)
+
+Clone or run directly with Node >= 20:
+
+```json
+{
+  "mcpServers": {
+    "cap-os": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "github:acoyfellow/cap-os",
+        "mcp",
+        "--root", ".",
+        "--secret", ".env",
+        "--secret", ".env.*",
+        "--net", "api.github.com"
+      ]
+    }
+  }
+}
+```
+
+Exposed MCP tools:
+- `cap_read({ path })` — read a file inside `--root`; latches sticky taint if path matches `--secret`.
+- `cap_write({ path, content })` — write UTF-8 text (blocked if `--readonly` or `/mnt/net/*` while tainted).
+- `cap_list({ path? })` — list files/dirs inside `--root`.
+- `cap_fetch({ url, method?, body? })` — HTTP/HTTPS to `--net` allowlisted hosts only; `-EPERM` once tainted.
+- `cap_status({})` — inspect policy, taint latch, kernel status, and recent audit receipts.
+
+## Quickstart 2: Embed in JS / Bun / Cloudflare Workers
+
+```js
+import { createCapSandbox } from "cap-os"; // or ./runtime/cap-os.mjs
+
+const box = await createCapSandbox({
+  vfs: { "/notes.txt": "hello", "/.env": "TOKEN=sk-secret" }, // or root: "./" in Node/Bun
+  allowNet: ["api.github.com"],
+});
+
+await box.fetch("https://api.github.com/zen"); // ok (clean)
+box.read("/.env");                              // ok -> latches sticky taint
+await box.fetch("https://api.github.com/zen"); // { ok: false, errno: -1 (-EPERM), tainted: true }
+```
+
+## ABI v2 error codes
+
+- `0` OK
+- `-1` EPERM (tainted isolate attempted network egress)
+- `-2` ENOENT (unmapped / missing path)
+- `-5` EIO (host I/O error or oversized read/write)
+- `-9` EBADF (invalid fd or wrong open rights)
+- `-13` EACCES (missing right, path traversal, symlink escape, or host not in `allowNet`)
+- `-14` EFAULT (OOB pointer, wraparound, or `io_buf` overlap)
+- `-22` EINVAL (empty path, invalid rights bits, or invalid URL)
+- `-36` ENAMETOOLONG (path > 256 bytes)
+
+## Verify locally
+
+```bash
+git clone https://github.com/acoyfellow/cap-os.git && cd cap-os
+npm test   # runs 113 kernel/gate conformance checks + 4 runtime & stdio MCP e2e tests
+```

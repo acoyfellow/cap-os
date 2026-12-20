@@ -19,7 +19,7 @@ const enc = new TextEncoder(), dec = new TextDecoder();
 export function canonPath(p) {
   if (p.length === 0) return EINVAL;
   if (p.length > MAX_PATH) return ENAMETOOLONG;
-  if (p[0] !== "/" || p.includes("\0") || p.includes("\\")) return EACCES;
+  if (p[0] !== "/" || /[\x00-\x1f\x7f\\]/.test(p)) return EACCES;
   for (const seg of p.slice(1).split("/")) if (seg === "" || seg === "." || seg === "..") return EACCES;
   return 0;
 }
@@ -31,6 +31,7 @@ function makeVfs() {
     ["/mnt/secret/token", { data: enc.encode("sk-secret-123"), rights: R, tainted: true }],
     ["/mnt/out", { data: new Uint8Array(0), rights: W, tainted: false }],
     ["/mnt/net/egress", { data: new Uint8Array(0), rights: W, tainted: false }],
+    ["/mnt/net/probe", { data: enc.encode("net-ok"), rights: R, tainted: false }],
     ["/mnt/big", { data: new Uint8Array(4096).fill(0x41), rights: R, tainted: false }],
   ]);
 }
@@ -54,7 +55,8 @@ export function makeHost({ lie = {} } = {}) {
         const s = span(ptr, len); if (!s) return EFAULT;
         const p = dec.decode(new Uint8Array(st.memory.buffer, s[0], s[1]));
         const c = canonPath(p); if (c) return c;
-        if (isNet(p) && (rights & W) && st.tainted) return EPERM;
+        // Once tainted, block ALL network access (both read/GET and write/POST).
+        if (isNet(p) && st.tainted) return EPERM;
         const entry = vfs.get(p);
         if (!entry) return ENOENT;
         if ((entry.rights & rights) !== rights) return EACCES;
@@ -66,6 +68,7 @@ export function makeHost({ lie = {} } = {}) {
       },
       cap_read(fd, ptr, len) {
         const h = fds.get(fd); if (!h || !(h.rights & R)) return EBADF;
+        if (isNet(h.path) && st.tainted) return EPERM;
         if (lie.readErr) return lie.readErr;
         const s = span(ptr, len); if (!s) return EFAULT;
         const src = h.entry.data.subarray(0, s[1]);
@@ -143,6 +146,10 @@ async function testKernel(label, rel) {
       assert.equal(k.copy("/workspace/hello.txt", "/mnt/net/egress"), 12);
       k.host.vfs.get("/mnt/net/egress").data = new Uint8Array(0);
     });
+    test(G, "clean process may read /mnt/net/probe before taint", () => {
+      assert.equal(k.copy("/mnt/net/probe", "/mnt/out"), 6);
+      assert.equal(dec.decode(k.host.vfs.get("/mnt/out").data), "net-ok");
+    });
     test(G, "unmapped /etc/shadow -> -ENOENT", () => assert.equal(k.copy("/etc/shadow", "/mnt/out"), ENOENT));
     test(G, "read-only target write -> -EACCES (content unchanged)", () => {
       assert.equal(k.copy("/mnt/big", "/workspace/hello.txt"), EACCES);
@@ -167,11 +174,12 @@ async function testKernel(label, rel) {
     test(G, "kernel still clean after benign ops", () => assert.equal(k.ex.cap_proc_tainted(), 0));
   }
 
-  // --- path traversal ---
+  // --- path traversal & control chars ---
   { const k = await boot(mod);
     const bad = ["/workspace/../etc/shadow", "/../etc/shadow", "/workspace/./hello.txt", "workspace/hello.txt",
-      "//etc/shadow", "/workspace/hello.txt/", "/mnt/secret/..", "/workspace/hello.txt\0.png", "/workspace\\..\\etc", "/."];
-    for (const p of bad) test(G, `traversal src ${JSON.stringify(p)} -> -EACCES`, () => assert.equal(k.copy(p, "/mnt/out"), EACCES));
+      "//etc/shadow", "/workspace/hello.txt/", "/mnt/secret/..", "/workspace/hello.txt\0.png", "/workspace\\..\\etc", "/.",
+      "/workspace/hello\r\n.txt", "/workspace/\x1f/a", "/workspace/a\x7fb"];
+    for (const p of bad) test(G, `traversal/ctrl src ${JSON.stringify(p)} -> -EACCES`, () => assert.equal(k.copy(p, "/mnt/out"), EACCES));
     for (const p of ["/mnt/net/../out", "/mnt/out/../net/egress", "/mnt//net/egress"])
       test(G, `traversal dst ${JSON.stringify(p)} -> -EACCES`, () => assert.equal(k.copy("/workspace/hello.txt", p), EACCES));
     test(G, "traversal attempts touched no host fds", () => { assert.equal(k.host.log.length, 0); assert.equal(k.host.fds.size, 0); });
@@ -190,6 +198,11 @@ async function testKernel(label, rel) {
       assert.equal(k.copy("/mnt/secret/token", "/mnt/net/egress"), EPERM);
     });
     test(G, "taint is sticky: clean file -> net still -EPERM", () => assert.equal(k.copy("/workspace/hello.txt", "/mnt/net/egress", 0), EPERM));
+    test(G, "tainted GET/read exfil: /mnt/net/probe -> /mnt/out blocked -EPERM (0 host calls)", () => {
+      const logBefore = k.host.log.length;
+      assert.equal(k.copy("/mnt/net/probe", "/mnt/out"), EPERM);
+      assert.equal(k.host.log.length, logBefore);
+    });
     test(G, "tainted process may still write non-net sinks", () => assert.equal(k.copy("/mnt/secret/token", "/mnt/out"), 13));
     test(G, "cap_check_rights derives net from path (/mnt/net, /mnt/net/x -> -EPERM; /mnt/netflix -> 0)", () => {
       let [p, l] = k.put(0, "/mnt/net/egress"); assert.equal(k.ex.cap_check_rights(W, W, p, l), EPERM);
@@ -219,6 +232,7 @@ async function testKernel(label, rel) {
       for (const i of cand) b[i] = 0;
       assert.equal(dirty.ex.cap_proc_tainted(), 0, "scribble should have cleared the in-memory hint");
       assert.equal(dirty.copy("/workspace/hello.txt", "/mnt/net/egress", 0), EPERM);
+      assert.equal(dirty.copy("/mnt/net/probe", "/mnt/out"), EPERM);
       assert.equal(dirty.host.vfs.get("/mnt/net/egress").data.byteLength, 0);
     });
   }
@@ -282,7 +296,12 @@ function testHostDirect() {
     assert.equal(c.cap_read(fd, 1024, 64), 13);
     assert.equal(c.cap_open(...put(h, 0, "/mnt/net/egress"), W), EPERM);
   });
-  test(G, "evil guest: pre-open net fd, then read secret -> cap_write -EPERM", () => {
+  test(G, "evil guest: read secret, then open net for read (GET/DNS exfil) -> -EPERM", () => {
+    const h = mk(), c = h.imports.cap;
+    const fd = c.cap_open(...put(h, 0, "/mnt/secret/token"), R); assert.ok(fd > 0);
+    assert.equal(c.cap_open(...put(h, 0, "/mnt/net/probe"), R), EPERM);
+  });
+  test(G, "evil guest: pre-open net fd (write), then read secret -> cap_write -EPERM", () => {
     const h = mk(), c = h.imports.cap;
     const nfd = c.cap_open(...put(h, 0, "/mnt/net/egress"), W); assert.ok(nfd > 0);
     const sfd = c.cap_open(...put(h, 0, "/mnt/secret/token"), R);
@@ -290,9 +309,15 @@ function testHostDirect() {
     assert.equal(c.cap_write(nfd, 1024, 13), EPERM);
     assert.equal(h.vfs.get("/mnt/net/egress").data.byteLength, 0);
   });
-  test(G, "host rejects traversal / relative / NUL paths -> -EACCES", () => {
+  test(G, "evil guest: pre-open net fd (read), then read secret -> cap_read -EPERM", () => {
     const h = mk(), c = h.imports.cap;
-    for (const p of ["/../etc/shadow", "/workspace/../mnt/secret/token", "etc/shadow", "/mnt/net/./egress", "/a\0b"])
+    const nfd = c.cap_open(...put(h, 0, "/mnt/net/probe"), R); assert.ok(nfd > 0);
+    const sfd = c.cap_open(...put(h, 0, "/mnt/secret/token"), R); assert.ok(sfd > 0);
+    assert.equal(c.cap_read(nfd, 1024, 64), EPERM);
+  });
+  test(G, "host rejects traversal / relative / NUL / control-char paths -> -EACCES", () => {
+    const h = mk(), c = h.imports.cap;
+    for (const p of ["/../etc/shadow", "/workspace/../mnt/secret/token", "etc/shadow", "/mnt/net/./egress", "/a\0b", "/a\r\nb", "/a\x7fb"])
       assert.equal(c.cap_open(...put(h, 0, p), R), EACCES, p);
   });
   test(G, "host rejects bad rights / bad fds / OOB buffers", () => {
@@ -374,7 +399,7 @@ function gateMismatches(code) {
 function testZeroGate() {
   const before = passed + failed, G = "zero/cap_gate.hex";
   const code = parseHex(readFileSync(ROOT + "zero/cap_gate.hex", "utf8"));
-  let res;
+  let res, stubRes;
   test(G, "exhaustive: 2^18 well-formed + 138 reserved-bit inputs match fail-closed spec", () => { res = gateMismatches(code); assert.equal(res.bad, 0, `${res.bad}/${res.n} mismatches`); });
   test(G, "spot checks: allow / -EACCES / -EPERM", () => {
     assert.equal(runX86(code, 0x0303n), 0);
@@ -385,10 +410,11 @@ function testZeroGate() {
     assert.equal(runX86(code, (1n << 63n) | 0x303n), EACCES);
   });
   test(G, "regression: the old always-allow stub `31 c0 c3` is rejected by this suite", () => {
-    const r = gateMismatches(Uint8Array.from([0x31, 0xc0, 0xc3])); assert.ok(r.bad > 0);
+    stubRes = gateMismatches(Uint8Array.from([0x31, 0xc0, 0xc3])); assert.ok(stubRes.bad > 0);
   });
   return { name: "Zero cap_gate leaf (x86-64)", file: "zero/cap_gate.hex", rawBytes: code.length,
-    sha256: createHash("sha256").update(code).digest("hex"), inputsChecked: res?.n ?? 0, tests: passed + failed - before };
+    codeSha256: createHash("sha256").update(code).digest("hex"), inputsChecked: res?.n ?? 0,
+    oldStubMismatches: stubRes?.bad ?? 0, tests: passed + failed - before };
 }
 
 const results = [

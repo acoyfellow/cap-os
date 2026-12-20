@@ -1,0 +1,36 @@
+{
+  "name": "cap-os",
+  "version": "0.2.0",
+  "description": "Capability-native Plan 9 isolate microkernel, zero-dep taint-enforced sandbox runtime, and MCP server for AI agents.",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "cap-os": "./bin/cap-os.mjs"
+  },
+  "exports": {
+    ".": "./runtime/cap-os.mjs"
+  },
+  "files": [
+    "bin/",
+    "build/",
+    "runtime/",
+    "llms.txt",
+    "SKILL.md",
+    "README.md",
+    "scorecard.json"
+  ],
+  "scripts": {
+    "build": "./build.sh",
+    "test": "node harness/conformance.mjs && node harness/runtime.test.mjs",
+    "bench": "node harness/bench-compile.mjs 21",
+    "mcp": "node bin/cap-os.mjs mcp"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/acoyfellow/cap-os.git"
+  },
+  "homepage": "https://spore.customer0.dev/apps/acoyfellow/cap-os/"
+}

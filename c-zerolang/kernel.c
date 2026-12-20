@@ -1,6 +1,7 @@
 /* cap-os kernel (C, zig cc -target wasm32-freestanding -Oz) — ABI cap-os-v2
- * Same invariants as zig/kernel.zig: sticky taint with no guest reset, network sink
- * derived from the canonical path (never a guest flag), strict path validation,
+ * Same invariants as zig/kernel.zig: sticky taint with no guest reset, network
+ * access (read OR write) derived from the canonical path (never a guest flag),
+ * strict path validation (no traversal, control chars, or io_buf overlap),
  * distrust of host return values. */
 #include <stdint.h>
 
@@ -47,7 +48,7 @@ static int32_t check_path(const uint8_t *ptr, uint32_t len) {
       if (sl == 0) return EACCES;
       if (ptr[seg] == '.' && (sl == 1 || (sl == 2 && ptr[seg + 1] == '.'))) return EACCES;
       seg = i + 1;
-    } else if (ptr[i] == 0 || ptr[i] == '\\') {
+    } else if (ptr[i] < 0x20 || ptr[i] == 0x7f || ptr[i] == '\\') {
       return EACCES;
     }
   }
@@ -78,7 +79,7 @@ int32_t cap_copy_file(const uint8_t *src_ptr, uint32_t src_len,
   if (r < 0) return r;
   r = check_path(dst_ptr, dst_len);
   if (r < 0) return r;
-  int net = is_net(dst_ptr, dst_len);
+  int net = is_net(src_ptr, src_len) || is_net(dst_ptr, dst_len);
   if (proc_tainted && net) return EPERM;
 
   int32_t sfd = cap_open(src_ptr, src_len, RIGHT_READ);

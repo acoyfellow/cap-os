@@ -3,10 +3,11 @@
 // Security invariants (enforced here AND independently by the host cap layer):
 //   * Taint is sticky for the lifetime of the instance. There is no guest-callable
 //     reset; only the host can clear it by discarding the instance.
-//   * "Is this a network sink?" is derived from the canonical destination path
-//     (/mnt/net or /mnt/net/...), never from a guest-supplied flag.
+//   * "Is this a network path?" is derived from the canonical path (/mnt/net or
+//     /mnt/net/...), never from a guest-supplied flag. Once tainted, ALL network
+//     access (both reads/GET and writes/POST) is blocked with -EPERM.
 //   * Paths must be absolute, <= MAX_PATH, in-bounds, outside io_buf, and contain
-//     no empty, "." or ".." segments, NUL or backslash bytes.
+//     no empty, "." or ".." segments, ASCII control bytes (<0x20, 0x7f), or '\\'.
 //   * Host return values are distrusted: negative results propagate, oversized
 //     results fail closed with -EIO.
 extern "cap" fn cap_open(path_ptr: [*]const u8, path_len: u32, rights: u32) i32;
@@ -59,7 +60,7 @@ fn checkPath(ptr: [*]const u8, len: u32) i32 {
             if (seg_len == 0) return EACCES;
             if (ptr[seg_start] == '.' and (seg_len == 1 or (seg_len == 2 and ptr[seg_start + 1] == '.'))) return EACCES;
             seg_start = i + 1;
-        } else if (ptr[i] == 0 or ptr[i] == '\\') {
+        } else if (ptr[i] < 0x20 or ptr[i] == 0x7f or ptr[i] == '\\') {
             return EACCES;
         }
     }
@@ -88,7 +89,7 @@ export fn cap_copy_file(src_ptr: [*]const u8, src_len: u32, dst_ptr: [*]const u8
     if (r < 0) return r;
     r = checkPath(dst_ptr, dst_len);
     if (r < 0) return r;
-    const net = isNet(dst_ptr, dst_len);
+    const net = isNet(src_ptr, src_len) or isNet(dst_ptr, dst_len);
     if (proc_tainted != 0 and net) return EPERM;
 
     const sfd = cap_open(src_ptr, src_len, RIGHT_READ);
