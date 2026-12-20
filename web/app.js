@@ -230,18 +230,42 @@ function rrect(ctx, x, y, w, h, r = 4) {
   ctx.roundRect(x, y, w, h, r);
 }
 
+function hexRgba(hex, a) {
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || "");
+  if (!m) return `rgba(132, 255, 78, ${a})`;
+  return `rgba(${parseInt(m[1], 16)}, ${parseInt(m[2], 16)}, ${parseInt(m[3], 16)}, ${a})`;
+}
+
 function drawPill(ctx, api, x, y, w, h, label, { active = false, color = PAL.acid, onTap }) {
-  rrect(ctx, x, y, w, h, 3);
-  ctx.fillStyle = active ? "rgba(132, 255, 78, 0.16)" : "rgba(15, 23, 34, 0.85)";
+  const ptr = api.state?.pointer || { x: -1, y: -1, down: false };
+  const hovered = Boolean(onTap) && ptr.x >= x && ptr.x <= x + w && ptr.y >= y && ptr.y <= y + h;
+  const pressed = hovered && ptr.down;
+  const dy = pressed ? 1 : 0;
+
+  ctx.save();
+  if (hovered) {
+    ctx.shadowColor = hexRgba(color, 0.45);
+    ctx.shadowBlur = pressed ? 4 : 12;
+  }
+  rrect(ctx, x, y + dy, w, h, 3);
+  ctx.fillStyle = pressed
+    ? hexRgba(color, 0.30)
+    : hovered
+      ? hexRgba(color, active ? 0.26 : 0.18)
+      : active
+        ? hexRgba(color, 0.14)
+        : "rgba(15, 23, 34, 0.85)";
   ctx.fill();
-  ctx.strokeStyle = active ? color : PAL.lineMuted;
-  ctx.lineWidth = 1;
+  ctx.strokeStyle = hovered || active ? color : PAL.lineMuted;
+  ctx.lineWidth = hovered ? 1.5 : 1;
   ctx.stroke();
-  ctx.fillStyle = active ? color : PAL.sub;
+  ctx.restore();
+
+  ctx.fillStyle = hovered ? PAL.ink : active ? color : PAL.sub;
   ctx.font = `700 11px ${FONT}`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(label, x + w / 2, y + h / 2 + 0.5);
+  ctx.fillText(label, x + w / 2, y + dy + h / 2 + 0.5);
   ctx.textAlign = "left";
   if (onTap) api.region({ x, y, w, h, onTap });
 }
@@ -340,6 +364,9 @@ function drawReactor(ctx, box, t) {
 }
 
 const canvas = document.getElementById("cosmic");
+canvas.addEventListener("pointerleave", () => {
+  if (cosmic?.state?.pointer) { cosmic.state.pointer.x = -1; cosmic.state.pointer.y = -1; cosmic.state.pointer.down = false; }
+});
 
 // Smooth wheel + touch scrolling inside the canvas-native page
 canvas.addEventListener(
