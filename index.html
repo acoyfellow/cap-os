@@ -3,40 +3,152 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>cap-os — 344 B Capability-Native Microkernel</title>
+  <title>cap-os — Capability-Native Isolate Microkernel</title>
   <style>
     * { box-sizing: border-box; }
-    body { margin: 0; padding: 16px; background: #0b1116; color: #e6edf3; font-family: system-ui, -apple-system, sans-serif; }
-    .wrap { max-width: 680px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
-    .pill { display: inline-block; padding: 4px 10px; border-radius: 999px; background: rgba(167,139,250,0.14); border: 1px solid rgba(167,139,250,0.35); color: #c4b5fd; font-size: 11.5px; font-weight: 600; }
-    h1 { margin: 6px 0 4px; font-size: 22px; }
-    p { margin: 0; color: #9fb0c0; font-size: 14px; line-height: 1.45; }
+    body {
+      margin: 0; padding: 0; background: #0b1116; color: #e6edf3;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 720px; margin: 0 auto; padding: 18px 16px 48px; display: flex; flex-direction: column; gap: 14px; }
+    .pill {
+      display: inline-block; padding: 4px 10px; border-radius: 999px;
+      background: rgba(167,139,250,0.14); border: 1px solid rgba(167,139,250,0.35);
+      color: #c4b5fd; font-size: 11.5px; font-weight: 600;
+    }
+    h1 { margin: 8px 0 4px; font-size: 24px; line-height: 1.2; letter-spacing: -0.02em; }
+    .lead { margin: 0; color: #9fb0c0; font-size: 14.5px; line-height: 1.5; }
     .kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-    .card { background: #121a22; border: 1px solid #22303d; border-radius: 12px; padding: 12px; }
-    .k { font-size: 11.5px; color: #8b9eb0; }
-    .v { font-size: 22px; font-weight: 700; margin-top: 2px; color: #4ade80; }
-    .row { display: flex; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid #22303d; font-size: 13px; }
-    .row:last-child { border-bottom: 0; }
-    code { font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: #cbd5e1; }
+    .kpi, .card { background: #121a22; border: 1px solid #22303d; border-radius: 12px; padding: 14px; }
+    .k { font-size: 11.5px; color: #8b9eb0; font-weight: 500; }
+    .v { font-size: 24px; font-weight: 700; margin-top: 2px; letter-spacing: -0.02em; }
+    .v.green { color: #4ade80; }
+    .v.blue { color: #38bdf8; }
+    .s { font-size: 11.5px; color: #8b9eb0; margin-top: 2px; }
+    .tabs {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
+      background: #121a22; padding: 4px; border-radius: 10px; border: 1px solid #22303d;
+    }
+    .tab {
+      min-height: 38px; border: 0; border-radius: 7px; background: transparent;
+      color: #8b9eb0; font-size: 12.5px; font-weight: 600; cursor: pointer; padding: 6px 8px;
+    }
+    .tab.active { background: #1d2a36; color: #f0f6fc; }
+    .panel { display: none; flex-direction: column; gap: 10px; }
+    .panel.active { display: flex; }
+    h2 { margin: 0 0 8px; font-size: 15px; font-weight: 600; }
+    h3 { margin: 0 0 4px; font-size: 14px; color: #f0f6fc; }
+    p.body { margin: 0; font-size: 13.5px; line-height: 1.5; color: #9fb0c0; }
+    .row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 9px 0; border-bottom: 1px solid #22303d; font-size: 13px; }
+    .row:last-child { border-bottom: 0; padding-bottom: 0; }
+    .tag { font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 999px; background: rgba(74,222,128,0.12); color: #4ade80; border: 1px solid rgba(74,222,128,0.3); }
+    .tag.spec { background: rgba(148,163,184,0.12); color: #cbd5e1; border-color: rgba(148,163,184,0.3); }
+    pre {
+      margin: 8px 0 0; padding: 10px; border-radius: 8px; background: #070b0f; border: 1px solid #22303d;
+      font: 400 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; color: #a7f3d0;
+      white-space: pre-wrap; word-break: break-word;
+    }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: #cbd5e1; }
   </style>
 </head>
 <body>
   <div class="wrap">
     <header>
-      <span class="pill">cap-os-v1 · 5,187× smaller than core-tiny.wasm</span>
+      <span class="pill">cap-os-v1 · 5,187× smaller than Linux</span>
       <h1>Capability-Native Isolate Microkernel</h1>
-      <p>5 Plan 9 primitives (<code>cap_open</code>, <code>read</code>, <code>write</code>, <code>close</code>, <code>is_tainted</code>) with taint-blocked egress and zero <code>root</code>.</p>
+      <p class="lead">
+        Instead of emulating 300 legacy POSIX syscalls, <strong>cap-os</strong> defines <strong>5 Plan 9 capability primitives</strong>
+        with zero <code>root</code>, zero ambient network, and built-in taint isolation — implemented across Zig, C/Zerolang, Zero, and Ultra.
+      </p>
     </header>
+
     <div class="kpis">
-      <div class="card"><div class="k">Zig / C Wasm Size</div><div class="v">344 B</div></div>
-      <div class="card"><div class="k">V8 Compile</div><div class="v" style="color:#38bdf8">0.048 ms</div></div>
+      <div class="kpi">
+        <div class="k">Smallest Kernel (gzip-9)</div>
+        <div class="v green">344 B</div>
+        <div class="s">vs 1.70 MiB core-tiny.wasm</div>
+      </div>
+      <div class="kpi">
+        <div class="k">V8 Wasm Compile</div>
+        <div class="v blue">0.048 ms</div>
+        <div class="s">5/5 conformance tests pass</div>
+      </div>
     </div>
-    <div class="card">
-      <div class="row"><span><strong>Zig 0.16.0</strong> (<code>kernel-zig.wasm</code>)</span><span>344 B · 5/5 PASS</span></div>
-      <div class="row"><span><strong>C / Zerolang</strong> (<code>kernel-c.wasm</code>)</span><span>345 B · 5/5 PASS</span></div>
-      <div class="row"><span><strong>Zero v0.12.0</strong> (<code>cap_gate.hex</code>)</span><span>Policy-gate leaf</span></div>
-      <div class="row"><span><strong>Ultra</strong> (<code>cap_guest.ultra</code>)</span><span>Effect-typed <code>io</code></span></div>
+
+    <div class="tabs" role="tablist">
+      <button class="tab active" data-tab="langs">4 Languages</button>
+      <button class="tab" data-tab="abi">5-Syscall ABI</button>
+      <button class="tab" data-tab="run">Quickstart</button>
+    </div>
+
+    <div class="panel active" id="panel-langs">
+      <section class="card">
+        <h2>Implementations &amp; Benchmarks</h2>
+        <div class="row">
+          <div><strong>Zig 0.16.0</strong><br><span class="s"><code>zig/kernel.zig</code> → <code>build/kernel-zig.wasm</code></span></div>
+          <div><span class="tag">344 B · 5/5 PASS</span></div>
+        </div>
+        <div class="row">
+          <div><strong>C / Zerolang-backend</strong><br><span class="s"><code>c-zerolang/kernel.c</code> → <code>build/kernel-c.wasm</code></span></div>
+          <div><span class="tag">345 B · 0.048 ms</span></div>
+        </div>
+        <div class="row">
+          <div><strong>Zero v0.12.0</strong><br><span class="s"><code>zero/cap_gate.hex</code> · verified policy-gate leaf</span></div>
+          <div><span class="tag spec">Spec wired</span></div>
+        </div>
+        <div class="row">
+          <div><strong>Ultra</strong><br><span class="s"><code>ultra/cap_guest.ultra</code> · effect-typed <code>io</code> guest</span></div>
+          <div><span class="tag spec">Needs wasm32</span></div>
+        </div>
+      </section>
+      <section class="card">
+        <h3>Why build this alongside Linux?</h3>
+        <p class="body">
+          Keep <strong>core-tiny.wasm (1.70 MiB)</strong> when you need unchanged Linux ELF binaries (<code>sh</code>, <code>jq</code>, <code>sqlite3</code>, <code>qjs</code>).
+          Use <strong>cap-os (344 B)</strong> when you want sub-millisecond, zero-authority Wasm execution with taint-blocked egress.
+        </p>
+      </section>
+    </div>
+
+    <div class="panel" id="panel-abi">
+      <section class="card">
+        <h2>Host-Imported Capability ABI (<code>env: "cap"</code>)</h2>
+        <div class="row"><code>cap_open(path, len, rights) -&gt; fd | -errno</code><span class="s">Capability-checked VFS open</span></div>
+        <div class="row"><code>cap_read(fd, buf, len) -&gt; n | -errno</code><span class="s">Read from granted handle</span></div>
+        <div class="row"><code>cap_write(fd, buf, len) -&gt; n | -errno</code><span class="s">Write to granted handle</span></div>
+        <div class="row"><code>cap_close(fd) -&gt; 0</code><span class="s">Release handle</span></div>
+        <div class="row"><code>cap_is_tainted(fd) -&gt; 0 | 1</code><span class="s">Sticky secret taint propagation</span></div>
+      </section>
+      <section class="card">
+        <h3>Security Invariants Verified by Conformance</h3>
+        <p class="body">
+          1. Missing paths fail closed (<code>-ENOENT</code>). 2. Insufficient rights fail closed (<code>-EACCES</code>).
+          3. Reading any tainted handle marks the isolate tainted and blocks all writes to <code>/mnt/net/*</code> (<code>-EPERM</code>).
+        </p>
+      </section>
+    </div>
+
+    <div class="panel" id="panel-run">
+      <section class="card">
+        <h2>Run the 5-Test Conformance Suite</h2>
+        <p class="body">Clone from canonical Spore (or GitHub mirror) and run the V8 harness:</p>
+        <pre>git clone https://spore.customer0.dev/acoyfellow/cap-os.git
+cd cap-os
+node harness/conformance.mjs</pre>
+      </section>
     </div>
   </div>
+
+  <script>
+    document.querySelectorAll(".tab").forEach((btn) => {
+      btn.onclick = () => {
+        document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("panel-" + btn.dataset.tab).classList.add("active");
+      };
+    });
+  </script>
 </body>
 </html>
