@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>CAP-OS // 344-BYTE COSMIC ISOLATE KERNEL</title>
+  <title>CAP-OS // 669-BYTE COSMIC ISOLATE KERNEL</title>
   <!-- Obel Mono (SIL OFL 1.1): https://typographic.systems/obel-mono -->
   <link rel="stylesheet" href="fonts/obel-mono.css" />
   <style>
@@ -195,8 +195,9 @@
           <h1>KILL THE <span class="acid">300 SYSCALLS</span></h1>
           <p class="manifesto">
             What happens when you stop pretending a V8 Isolate is a 1991 desktop PC?
-            You get a <strong>344-byte</strong> capability-native Plan 9 kernel that compiles in
-            <strong>0.048 ms</strong> and slams network egress shut the microsecond a secret is touched.
+            You get a <strong>669-byte</strong> (gzip) capability-native Plan 9 kernel that compiles in
+            <strong>~1 ms cold</strong> and slams network egress shut the microsecond a secret is touched,
+            with no guest-callable reset, path-derived net policy, and an authoritative host latch.
           </p>
           <div class="repo-links" style="margin-top:14px;">
             <a class="repo-btn" href="https://spore.customer0.dev/acoyfellow/cap-os" target="_blank" rel="noreferrer">
@@ -212,7 +213,7 @@
         <div class="reactor-box">
           <canvas id="orbit" width="260" height="260"></canvas>
           <div class="reactor-core">
-            <div class="core-num" id="core-size">344 B</div>
+            <div class="core-num" id="core-size">669 B</div>
             <div class="core-sub" id="core-state">5 CAP PRIMITIVES</div>
           </div>
         </div>
@@ -222,18 +223,18 @@
     <section class="metrics">
       <div class="m-card">
         <div class="m-k">Zig / C Kernel (gzip-9)</div>
-        <div class="m-v" style="color:var(--acid)">344 B</div>
+        <div class="m-v" style="color:var(--acid)">669–690 B</div>
         <div class="m-s">vs 1,784,360 B Linux</div>
       </div>
       <div class="m-card nova">
         <div class="m-k">V8 Wasm Compile</div>
-        <div class="m-v" style="color:var(--nova)">0.048 ms</div>
-        <div class="m-s">122× faster than Linux</div>
+        <div class="m-v" style="color:var(--nova)">~1.0 ms</div>
+        <div class="m-s">cold · 0.03 ms warm · node v26</div>
       </div>
       <div class="m-card solar">
         <div class="m-k">Conformance Suite</div>
-        <div class="m-v" style="color:var(--solar)">5 / 5 PASS</div>
-        <div class="m-s">Taint + Rights Verified</div>
+        <div class="m-v" style="color:var(--solar)">101 / 101 PASS</div>
+        <div class="m-s">Taint · Traversal · Bounds · Gate</div>
       </div>
     </section>
 
@@ -253,10 +254,10 @@
         </button>
         <button class="sim danger" id="btn-exfil">
           3. EXFIL SECRET → NET
-          <small>Taint latch → -EPERM BLOCK</small>
+          <small>Forged net=0 → -EPERM BLOCK</small>
         </button>
       </div>
-      <pre class="trace" id="trace">[boot] cap-os-v1 mounted · 5 host imports (cap_open, cap_read, cap_write, cap_close, cap_is_tainted)
+      <pre class="trace" id="trace">[boot] cap-os-v2 mounted · 5 host imports (cap_open, cap_read, cap_write, cap_close, cap_is_tainted)
 [ready] click any syscall probe above to watch capability + taint enforcement live.</pre>
     </section>
 
@@ -284,35 +285,58 @@
   <script>
     const LANGS = {
       zig: {
-        meta: "build/kernel-zig.wasm · 498 B raw · 344 B gzip-9 · 0.446 ms compile · 5/5 PASS",
-        html: `<span class="tok-kw">extern</span> <span class="tok-str">"cap"</span> <span class="tok-kw">fn</span> <span class="tok-fn">cap_open</span>(p: [*]<span class="tok-kw">const</span> <span class="tok-ty">u8</span>, n: <span class="tok-ty">u32</span>, r: <span class="tok-ty">u32</span>) <span class="tok-ty">i32</span>;
-<span class="tok-kw">extern</span> <span class="tok-str">"cap"</span> <span class="tok-kw">fn</span> <span class="tok-fn">cap_is_tainted</span>(fd: <span class="tok-ty">i32</span>) <span class="tok-ty">i32</span>;
+        meta: "build/kernel-zig.wasm · 1,094 B raw · 690 B gzip-9 · ~1.0 ms cold / 0.035 ms warm · 48/48 PASS",
+        html: `<span class="tok-com">// net sink derived from the canonical path — never a guest flag</span>
+<span class="tok-kw">fn</span> <span class="tok-fn">isNet</span>(ptr: [*]<span class="tok-kw">const</span> <span class="tok-ty">u8</span>, len: <span class="tok-ty">u32</span>) <span class="tok-ty">bool</span> {
+    <span class="tok-kw">const</span> pre = <span class="tok-str">"/mnt/net"</span>;
+    <span class="tok-kw">if</span> (len &lt; pre.len) <span class="tok-kw">return</span> <span class="tok-kw">false</span>;
+    <span class="tok-kw">for</span> (pre, <span class="tok-num">0</span>..) |c, k| <span class="tok-kw">if</span> (ptr[k] != c) <span class="tok-kw">return</span> <span class="tok-kw">false</span>;
+    <span class="tok-kw">return</span> len == pre.len <span class="tok-kw">or</span> ptr[pre.len] == <span class="tok-str">'/'</span>;
+}
 
-<span class="tok-kw">export</span> <span class="tok-kw">fn</span> <span class="tok-fn">cap_check_rights</span>(held: <span class="tok-ty">u32</span>, needed: <span class="tok-ty">u32</span>, is_net: <span class="tok-ty">u32</span>) <span class="tok-ty">i32</span> {
-    <span class="tok-kw">if</span> ((held &amp; needed) != needed) <span class="tok-kw">return</span> <span class="tok-num">-13</span>; <span class="tok-com">// -EACCES</span>
-    <span class="tok-kw">if</span> (proc_tainted != <span class="tok-num">0</span> <span class="tok-kw">and</span> is_net != <span class="tok-num">0</span>) <span class="tok-kw">return</span> <span class="tok-num">-1</span>; <span class="tok-com">// -EPERM</span>
-    <span class="tok-kw">return</span> <span class="tok-num">0</span>;
+<span class="tok-kw">export</span> <span class="tok-kw">fn</span> <span class="tok-fn">cap_copy_file</span>(src: [*]<span class="tok-kw">const</span> <span class="tok-ty">u8</span>, sl: <span class="tok-ty">u32</span>, dst: [*]<span class="tok-kw">const</span> <span class="tok-ty">u8</span>, dl: <span class="tok-ty">u32</span>) <span class="tok-ty">i32</span> {
+    <span class="tok-kw">var</span> r = <span class="tok-fn">checkPath</span>(src, sl); <span class="tok-kw">if</span> (r &lt; <span class="tok-num">0</span>) <span class="tok-kw">return</span> r; <span class="tok-com">// -EACCES / -EFAULT / -EINVAL</span>
+    r = <span class="tok-fn">checkPath</span>(dst, dl); <span class="tok-kw">if</span> (r &lt; <span class="tok-num">0</span>) <span class="tok-kw">return</span> r;
+    <span class="tok-kw">const</span> net = <span class="tok-fn">isNet</span>(dst, dl);
+    <span class="tok-kw">const</span> sfd = <span class="tok-fn">cap_open</span>(src, sl, RIGHT_READ); <span class="tok-kw">if</span> (sfd &lt; <span class="tok-num">0</span>) <span class="tok-kw">return</span> sfd;
+    <span class="tok-kw">if</span> (<span class="tok-fn">cap_is_tainted</span>(sfd) != <span class="tok-num">0</span>) proc_tainted = <span class="tok-num">1</span>; <span class="tok-com">// sticky, no reset export</span>
+    <span class="tok-kw">if</span> (proc_tainted != <span class="tok-num">0</span> <span class="tok-kw">and</span> net) { _ = <span class="tok-fn">cap_close</span>(sfd); <span class="tok-kw">return</span> EPERM; }
+    <span class="tok-com">// ... read into io_buf, -EIO if host over-reports, write, close</span>
 }`
       },
       c: {
-        meta: "build/kernel-c.wasm · 496 B raw · 345 B gzip-9 · 0.048 ms compile · 5/5 PASS",
-        html: `<span class="tok-attr">__attribute__</span>((export_name(<span class="tok-str">"cap_check_rights"</span>)))
-<span class="tok-ty">int32_t</span> <span class="tok-fn">cap_check_rights</span>(<span class="tok-ty">uint32_t</span> held, <span class="tok-ty">uint32_t</span> needed, <span class="tok-ty">uint32_t</span> is_net) {
-  <span class="tok-kw">if</span> ((held &amp; needed) != needed) <span class="tok-kw">return</span> <span class="tok-num">-13</span>; <span class="tok-com">/* -EACCES */</span>
-  <span class="tok-kw">if</span> (proc_tainted &amp;&amp; is_net) <span class="tok-kw">return</span> <span class="tok-num">-1</span>;     <span class="tok-com">/* -EPERM  */</span>
-  <span class="tok-kw">return</span> <span class="tok-num">0</span>;
+        meta: "build/kernel-c.wasm · 1,099 B raw · 669 B gzip-9 · ~1.0 ms cold / 0.03 ms warm · 48/48 PASS",
+        html: `<span class="tok-kw">static</span> <span class="tok-ty">int32_t</span> <span class="tok-fn">check_path</span>(<span class="tok-kw">const</span> <span class="tok-ty">uint8_t</span> *ptr, <span class="tok-ty">uint32_t</span> len) {
+  <span class="tok-kw">if</span> (len == <span class="tok-num">0</span>) <span class="tok-kw">return</span> EINVAL;
+  <span class="tok-kw">if</span> (len &gt; MAX_PATH) <span class="tok-kw">return</span> ENAMETOOLONG;
+  <span class="tok-ty">uint64_t</span> mem = (<span class="tok-ty">uint64_t</span>)<span class="tok-fn">__builtin_wasm_memory_size</span>(<span class="tok-num">0</span>) * <span class="tok-num">65536u</span>;
+  <span class="tok-ty">uint64_t</span> p = (<span class="tok-ty">uint64_t</span>)(<span class="tok-ty">uintptr_t</span>)ptr;
+  <span class="tok-kw">if</span> (p &gt; mem || (<span class="tok-ty">uint64_t</span>)len &gt; mem - p) <span class="tok-kw">return</span> EFAULT;  <span class="tok-com">/* no wraparound */</span>
+  <span class="tok-kw">if</span> (p &lt; io_hi &amp;&amp; p + len &gt; io_lo) <span class="tok-kw">return</span> EFAULT;      <span class="tok-com">/* no io_buf overlap */</span>
+  <span class="tok-kw">if</span> (ptr[<span class="tok-num">0</span>] != <span class="tok-str">'/'</span>) <span class="tok-kw">return</span> EACCES;
+  <span class="tok-com">/* reject empty, "." and ".." segments, NUL and backslash → -EACCES */</span>
+  ...
 }`
       },
       zero: {
-        meta: "zero/cap_gate.hex · verified policy-gate leaf · SHA-256 verified before exec",
-        html: `<span class="tok-com">; Zero v0.12.0 capability-gate leaf</span>
-<span class="tok-com">; input: packed u64 [held:8 | needed:8 | tainted:1 | is_net:1]</span>
-<span class="tok-com">; verifies (held &amp; needed) == needed &amp;&amp; !(tainted &amp;&amp; is_net)</span>
-<span class="tok-num">31 c0</span>  <span class="tok-com">; xor eax, eax</span>
-<span class="tok-num">c3</span>     <span class="tok-com">; ret</span>`
+        meta: "zero/cap_gate.hex · 54 B x86-64 · hand-written asm (zero/cap_gate.s) · 262,282 inputs verified · 3/3 PASS",
+        html: `<span class="tok-com">; fail-closed gate leaf — rdi = [held:8 | needed:8 | tainted:1 | is_net:1 | reserved:46 = 0]</span>
+<span class="tok-num">48 89 f8</span>        <span class="tok-kw">mov</span>   rax, rdi
+<span class="tok-num">48 c1 e8 12</span>     <span class="tok-kw">shr</span>   rax, <span class="tok-num">18</span>        <span class="tok-com">; reserved bits set?</span>
+<span class="tok-num">75 27</span>           <span class="tok-kw">jnz</span>   .eacces
+<span class="tok-num">89 f8 c1 e8 08</span>  <span class="tok-kw">mov</span>   eax, edi ; <span class="tok-kw">shr</span> eax, <span class="tok-num">8</span>
+<span class="tok-num">0f b6 c8</span>        <span class="tok-kw">movzx</span> ecx, al        <span class="tok-com">; needed</span>
+<span class="tok-num">85 c9 74 1b</span>     <span class="tok-kw">test</span>  ecx, ecx ; <span class="tok-kw">jz</span> .eacces
+<span class="tok-num">89 fa 21 ca</span>     <span class="tok-kw">mov</span>   edx, edi ; <span class="tok-kw">and</span> edx, ecx
+<span class="tok-num">39 ca 75 13</span>     <span class="tok-kw">cmp</span>   edx, ecx ; <span class="tok-kw">jne</span> .eacces
+<span class="tok-num">89 f8 c1 e8 10</span>  <span class="tok-kw">mov</span>   eax, edi ; <span class="tok-kw">shr</span> eax, <span class="tok-num">16</span>
+<span class="tok-num">83 f8 03 74 03</span>  <span class="tok-kw">cmp</span>   eax, <span class="tok-num">3</span> ; <span class="tok-kw">je</span> .eperm  <span class="tok-com">; tainted &amp;&amp; is_net</span>
+<span class="tok-num">31 c0 c3</span>        <span class="tok-kw">xor</span>   eax, eax ; <span class="tok-kw">ret</span>   <span class="tok-com">; ALLOW</span>
+<span class="tok-num">b8 ff ff ff ff c3</span> <span class="tok-kw">mov</span> eax, <span class="tok-num">-1</span> ; <span class="tok-kw">ret</span>   <span class="tok-com">; .eperm</span>
+<span class="tok-num">b8 f3 ff ff ff c3</span> <span class="tok-kw">mov</span> eax, <span class="tok-num">-13</span> ; <span class="tok-kw">ret</span>  <span class="tok-com">; .eacces</span>`
       },
       ultra: {
-        meta: "ultra/cap_guest.ultra · effect-typed io guest (Cranelift native today; wasm32 next)",
+        meta: "ultra/cap_guest.ultra · effect-typed io guest · spec only, not compiled or tested (needs wasm32 backend)",
         html: `<span class="tok-kw">extern</span> <span class="tok-str">"cap"</span>
 <span class="tok-kw">ext</span> <span class="tok-fn">cap_open</span>  (path:<span class="tok-ty">str</span>, rights:<span class="tok-ty">i32</span>) -&gt; <span class="tok-ty">i32</span>
 <span class="tok-kw">ext</span> <span class="tok-fn">cap_write</span> (fd:<span class="tok-ty">i32</span>, data:<span class="tok-ty">str</span>) -&gt; <span class="tok-ty">i32</span>
@@ -355,13 +379,14 @@
         `→ cap_open("/workspace/hello.txt", RIGHT_READ)  => fd=3 (tainted=0)\n` +
         `→ cap_read(fd=3, 512)                           => 12 bytes ("hello cap-os")\n` +
         `→ cap_open("/mnt/out", RIGHT_WRITE)             => fd=4\n` +
-        `→ cap_write(fd=4, 12)                           => 12 bytes OK (0.048 ms)`;
+        `→ cap_write(fd=4, 12)                           => 12 bytes OK`;
     };
     document.getElementById("btn-shadow").onclick = () => {
       flashColor = "#ff9f1c";
       traceEl.textContent =
         `→ cap_open("/etc/shadow", RIGHT_READ)           => -2 (-ENOENT)\n` +
-        `[policy] No ambient root filesystem. Path is outside granted VFS namespace.`;
+        `[policy] No ambient root filesystem. Path is outside granted VFS namespace.\n` +
+        `→ cap_copy_file("/workspace/../etc/shadow", ...) => -13 (-EACCES, traversal rejected before any host call)`;
     };
     document.getElementById("btn-exfil").onclick = () => {
       setTaint(true);
@@ -369,8 +394,9 @@
       traceEl.textContent =
         `→ cap_open("/mnt/secret/token", RIGHT_READ)     => fd=5\n` +
         `→ cap_is_tainted(fd=5)                          => 1  [STICKY TAINT LATCHED]\n` +
-        `→ cap_copy_file(..., "/mnt/net/egress", net=1)  => -1 (-EPERM BLOCKED)\n` +
-        `[verified] 0 bytes leaked to /mnt/net/egress.`;
+        `→ cap_copy_file(..., "/mnt/net/egress", net=0)  => -1 (-EPERM: forged flag ignored, net derived from path)\n` +
+        `[host] independent taint latch → cap_open/cap_write on /mnt/net/* also -EPERM\n` +
+        `[verified] 0 bytes leaked to /mnt/net/egress. No guest-callable reset exists.`;
     };
 
     const canvas = document.getElementById("orbit");

@@ -1,12 +1,36 @@
 {
-  "generatedAt": "2026-12-20T14:25:00Z",
-  "abi": "cap-os-v1",
+  "generatedAt": "2026-12-20T15:45:00Z",
+  "abi": "cap-os-v2",
+  "toolchain": { "zig": "0.16.0", "node": "v26.15.0", "build": "./build.sh" },
   "primitives": ["cap_open", "cap_read", "cap_write", "cap_close", "cap_is_tainted"],
-  "linuxBaseline": { "name": "core-tiny.wasm", "gzipBytes": 1784360, "compileMs": 5.86 },
+  "kernelExports": ["cap_abi_version", "cap_proc_tainted", "cap_check_rights", "cap_copy_file", "cap_alloc_buf", "cap_path_buf", "memory"],
+  "linuxBaseline": { "name": "core-tiny.wasm", "gzipBytes": 1784360, "compileMs": 5.86, "note": "reported by acoyfellow/spore; not re-measured in this repo" },
+  "conformance": { "command": "node harness/conformance.mjs", "passed": 101, "total": 101 },
+  "compileTiming": {
+    "coldCommand": "node harness/bench-compile.mjs 21",
+    "coldDefinition": "first WebAssembly.compile in a fresh node process, median of 21",
+    "warmDefinition": "median of 51 in-process compiles (engine warm, may hit V8 module cache)"
+  },
   "kernels": [
-    { "lang": "Zig 0.16.0", "file": "build/kernel-zig.wasm", "rawBytes": 498, "gzipBytes": 344, "compileMs": 0.446, "conformance": "5/5 PASS" },
-    { "lang": "C / Zerolang-backend", "file": "build/kernel-c.wasm", "rawBytes": 496, "gzipBytes": 345, "compileMs": 0.048, "conformance": "5/5 PASS" },
-    { "lang": "Zero v0.12.0", "file": "zero/cap_gate.hex", "role": "Verified policy-gate leaf", "status": "spec-wired" },
-    { "lang": "Ultra", "file": "ultra/cap_guest.ultra", "role": "Effect-typed io guest", "status": "spec-wired (needs wasm32 backend)" }
-  ]
+    { "lang": "Zig 0.16.0", "file": "build/kernel-zig.wasm", "flags": "-target wasm32-freestanding -O ReleaseSmall", "rawBytes": 1094, "gzipBytes": 690, "coldCompileMs": 1.0, "warmCompileMs": 0.035, "sha256": "d1e2498031d9ddb89f8f913e9c03352d0c1f890248072048e064913ca08698ab", "conformance": "48/48 PASS" },
+    { "lang": "C / Zerolang-backend", "file": "build/kernel-c.wasm", "flags": "zig cc -target wasm32-freestanding -Oz", "rawBytes": 1099, "gzipBytes": 669, "coldCompileMs": 1.0, "warmCompileMs": 0.03, "sha256": "0e87f280d1135c8cb012ef6b3a3648e9ddcbc431f7512a0a6e2a8030990d973d", "conformance": "48/48 PASS" },
+    { "lang": "Host cap layer (JS reference)", "file": "harness/conformance.mjs", "role": "Authoritative policy enforcement (taint latch, path canonicalisation, bounds)", "conformance": "4/4 PASS" },
+    { "lang": "x86-64 cap_gate leaf", "file": "zero/cap_gate.hex", "source": "zero/cap_gate.s", "role": "Fail-closed policy-gate leaf (hand-written asm; not emitted by the Zero compiler)", "rawBytes": 54, "sha256": "cd4b8769f3fa4737eccc07414b27328324589d94dded7d2460d333528d962f22", "inputsChecked": 262282, "conformance": "3/3 PASS (emulated) + native x86-64 cross-check via harness/zero_native_check.c" },
+    { "lang": "Ultra", "file": "ultra/cap_guest.ultra", "role": "Effect-typed io guest", "status": "spec only — not compiled or tested (needs wasm32 backend)" }
+  ],
+  "securityAudit": {
+    "date": "2026-12-20",
+    "fixed": [
+      { "id": "CAP-01", "severity": "critical", "title": "Guest-callable cap_reset() cleared the taint latch", "fix": "export removed; taint sticky for instance lifetime; host latch independent" },
+      { "id": "CAP-02", "severity": "critical", "title": "cap_copy_file trusted guest dst_is_net flag (forged 0 exfiltrated /mnt/secret/token to /mnt/net/egress)", "fix": "parameter removed; net sink derived from canonical path in kernel AND host cap_open/cap_write" },
+      { "id": "CAP-03", "severity": "high", "title": "Kernel taint latch lives in guest-writable exported linear memory", "fix": "host taint latch is authoritative; regression test scribbles the kernel byte and proves host still returns -EPERM" },
+      { "id": "CAP-04", "severity": "high", "title": "zero/cap_gate.hex was `31 c0 c3` (always ALLOW)", "fix": "54-byte fail-closed leaf from zero/cap_gate.s, exhaustively verified; old stub fails 243413/262328 inputs" },
+      { "id": "CAP-05", "severity": "medium", "title": "No path validation (traversal, relative, empty/./.. segments, NUL, backslash)", "fix": "-EACCES in kernel and host before any host call" },
+      { "id": "CAP-06", "severity": "medium", "title": "No bounds checks: zero/huge lengths, ptr+len wraparound, OOB pointers", "fix": "-EINVAL / -ENAMETOOLONG / -EFAULT in kernel; host checks every buffer" },
+      { "id": "CAP-07", "severity": "medium", "title": "Destination path could overlap io_buf and be rewritten by cap_read (TOCTOU)", "fix": "paths overlapping io_buf rejected -EFAULT; separate cap_path_buf staging area" },
+      { "id": "CAP-08", "severity": "low", "title": "Host return values trusted (oversized read/write counts, cap_is_tainted errors)", "fix": "oversized -> -EIO; any non-zero cap_is_tainted latches taint" },
+      { "id": "CAP-09", "severity": "low", "title": "cap_check_rights accepted needed=0 / unknown rights bits and a guest is_net flag", "fix": "-EINVAL; signature now takes a path and derives net from it" },
+      { "id": "CAP-10", "severity": "low", "title": "Harness loaded kernels from /tmp/cap-microkernel and reported a hard-coded '5/5 PASS'", "fix": "repo-relative paths; real pass counts; non-zero exit on failure" }
+    ]
+  }
 }

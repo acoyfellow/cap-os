@@ -1,3 +1,13 @@
-; Zero v0.12.0 capability-gate leaf (input: u64 packed [held:8 | needed:8 | tainted:1 | is_net:1])
-; Verifies held & needed == needed and !(tainted && is_net); returns 0 (ALLOW) or -1 (EPERM) / -13 (EACCES)
+; cap-os capability-gate leaf — x86-64 SysV machine code, 54 bytes, fail-closed.
+; Source: zero/cap_gate.s (assembled with `zig cc -target x86_64-linux-none -c` + `zig objcopy -O binary -j .text`).
+; Not emitted by the Zero compiler: hand-written and assembled; verified exhaustively
+; (all 2^18 well-formed inputs + reserved-bit inputs) by harness/conformance.mjs.
+; in : rdi = u64 [held:8 @0 | needed:8 @8 | tainted:1 @16 | is_net:1 @17 | reserved:46 must be 0]
+; out: eax = 0 ALLOW | -13 EACCES (reserved bits, needed==0, missing rights) | -1 EPERM (tainted && is_net)
+48 89 f8 48 c1 e8 12 75 27
+89 f8 c1 e8 08 0f b6 c8 85 c9 74 1b
+89 fa 21 ca 39 ca 75 13
+89 f8 c1 e8 10 83 f8 03 74 03
 31 c0 c3
+b8 ff ff ff ff c3
+b8 f3 ff ff ff c3
