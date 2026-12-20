@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { spawn } from "node:child_process";
 import http from "node:http";
 import { fileURLToPath } from "node:url";
-import { createCapSandbox, ERRNO } from "../runtime/cap-os.mjs";
+import { createCapSandbox, canonPath, ERRNO } from "../runtime/cap-os.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const wasmBytes = readFileSync(ROOT + "build/kernel-c.wasm");
@@ -25,6 +25,25 @@ async function test(group, name, fn) {
     failures.push(`${group} :: ${name} :: ${e.message.split("\n")[0]}`);
   }
 }
+
+
+await test("runtime-canon", "canonPath matches Wasm kernels & Rattle proof (rejects '/', counts UTF-8 bytes)", async () => {
+  assert.equal(canonPath("/"), ERRNO.EACCES);
+  assert.equal(canonPath(""), ERRNO.EINVAL);
+  // 201 UTF-16 code units, 401 UTF-8 bytes -> must return -ENAMETOOLONG (-36)
+  const multibyte = "/" + "é".repeat(200);
+  assert.equal(multibyte.length, 201);
+  assert.equal(canonPath(multibyte), ERRNO.ENAMETOOLONG);
+  // 128 UTF-16 code units, 255 UTF-8 bytes -> allowed
+  assert.equal(canonPath("/" + "é".repeat(127)), ERRNO.OK);
+  // Control chars rejected
+  assert.equal(canonPath("/a\r\nb"), ERRNO.EACCES);
+  // Root listing still works while read("/") is rejected -EACCES
+  const box = await createCapSandbox({ vfs: { "/ok.txt": "hi" } });
+  assert.deepEqual(box.list("/").entries, ["ok.txt"]);
+  assert.equal(box.read("/").errno, ERRNO.EACCES);
+  assert.equal(box.read(multibyte).errno, ERRNO.ENAMETOOLONG);
+});
 
 // 1. VFS mode (Cloudflare Worker / zero-fs path)
 await test("runtime-vfs", "clean read/write/copy/list + allowNet fetch", async () => {

@@ -1,0 +1,16 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use List, None, Option, Some, [], ℕ, ◌∷◌, ◌≡◌, refl
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.capos_path.specs use at
+from native.List use get_elem?, get_or
+
+-- Reading p[i] in code tells the spec's `at`.
+pub at-of-elem : (p : List ℕ) (i v : ℕ) → get_elem? p i ≡ Some v → at p i ≡ v
+at-of-elem [] i v found = absurd (grind only found)
+at-of-elem (x ∷ rest) zero v found = grind only found
+at-of-elem (x ∷ rest) (suc i) v found = at-of-elem rest i v found
+
+pub ruleset default_tactic = (auto, at-of-elem)

@@ -1,0 +1,20 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+from Rattle.capos_path.crate.given use check_path-given, main-given
+from Rattle.capos_path.specs use SafeAt, at
+from RattleGenerated.Prelude use ℕ, ◌≤◌, ◌<◌, ◌-◌, ◌*◌, ⊤, length, ◌≡◌
+
+abbrev pub check_path {𝓁} : check_path-given {𝓁, _}
+check_path = record {
+  loop-i = λ now. (now.len ≡ length now.p.now) × (now.len ≤ 256) × (0 < now.len) × (at now.p.now 0 ≡ 47) ×
+                  (now.i ≤ now.len) × ((j : ℕ) → j < now.i → SafeAt now.p.now j);
+  loop-i-measure = λ now. now.len - now.i;
+}
+
+abbrev pub main {𝓁} : main-given {𝓁, _}
+main = record {
+  loop-filled = λ now. (length now.buffer ≡ 4096) × (length now.out ≡ 8);
+  fill = λ now. (now.filled ≤ 4096) × (length now.buffer ≡ 4096) × (length now.out ≡ 8);
+  loop-r = λ now. (now.records ≤ 8) × (now.r ≤ now.records) × (now.k ≤ now.r) × (now.filled ≤ 4096) × (length now.buffer ≡ 4096) × (length now.out ≡ 8);
+  loop-rest = λ now. (length now.buffer ≡ 4096) × (length now.out ≡ 8);
+}

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-20T16:30:00Z",
+  "generatedAt": "2026-12-20T17:30:00Z",
   "abi": "cap-os-v2",
   "toolchain": {
     "zig": "0.16.0",
@@ -31,9 +31,9 @@
   "conformance": {
     "command": "node harness/conformance.mjs && node harness/runtime.test.mjs",
     "kernelAndGatePassed": 113,
-    "runtimeAndMcpPassed": 4,
-    "passed": 117,
-    "total": 117
+    "runtimeAndMcpPassed": 5,
+    "passed": 118,
+    "total": 118
   },
   "compileTiming": {
     "coldCommand": "node harness/bench-compile.mjs 21",
@@ -156,6 +156,20 @@
         "title": "Harness loaded kernels from /tmp/cap-microkernel and docs/UI reported stale counts and 5,187x ratio",
         "fix": "repo-relative paths; exact 113/113 pass counts, 2,553x ratio, and honest ABI v2 / x86-64 Gate labels across README, scorecard, and index.html"
       }
+    ]
+  },
+  "formalVerification": {
+    "tool": "rattle",
+    "rattleCommit": "3237c1496bb7566637d2bacf51c67d8c984d4e56",
+    "crate": "rattle/capos_path",
+    "oracle": "rattle/capos_diff.mjs",
+    "proofTeeth": "10/10 mutations rejected by rattle-run --proved",
+    "differentialRecords": 278326,
+    "kernelMismatches": 0,
+    "provedElfSha256": "a536755b25cf748d66251c3a06969f1d639ed9d6fbe7a26fda2d1b1ebc2a0345",
+    "findingsFixed": [
+      "runtime/cap-os.mjs canonPath(\"/\") now returns -EACCES (-13) matching C/Zig kernels and Rattle spec",
+      "runtime/cap-os.mjs canonPath() now checks UTF-8 byte length (enc.encode(p).length > 256) instead of UTF-16 code units"
     ]
   }
 }

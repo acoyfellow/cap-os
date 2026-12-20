@@ -21,9 +21,9 @@ const dec = new TextDecoder();
 
 export function canonPath(p) {
   if (typeof p !== "string" || p.length === 0) return ERRNO.EINVAL;
-  if (p.length > MAX_PATH) return ERRNO.ENAMETOOLONG;
+  if (enc.encode(p).length > MAX_PATH) return ERRNO.ENAMETOOLONG;
   if (p[0] !== "/" || /[\x00-\x1f\x7f\\]/.test(p)) return ERRNO.EACCES;
-  if (p === "/") return ERRNO.OK;
+  if (p === "/") return ERRNO.EACCES;
   for (const seg of p.slice(1).split("/")) {
     if (seg === "" || seg === "." || seg === "..") return ERRNO.EACCES;
   }
@@ -332,7 +332,7 @@ export async function createCapSandbox(opts = {}) {
 
   function list(rawDir = "/") {
     const vp = normalizeVirtualPath(rawDir);
-    const c = canonPath(vp);
+    const c = vp === "/" ? 0 : canonPath(vp);
     if (c !== 0) {
       record("list", rawDir, false, c);
       return { ok: false, errno: c, error: `invalid path (${c})`, tainted };

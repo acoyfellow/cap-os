@@ -1,0 +1,169 @@
+//! Rattle port of acoyfellow/cap-os c-zerolang/kernel.c (and zig/kernel.zig):
+//! check_path(), is_net(), cap_check_rights()  — cap-os @ fe5776eca3cab5b164f1320fb47148c315076de2.
+//! Error codes are returned positive (the kernels return them negated):
+//! 0 ok, 1 EPERM, 13 EACCES, 22 EINVAL, 36 ENAMETOOLONG.
+//! The C/Zig EFAULT checks (pointer in linear memory, no io_buf overlap) have no counterpart:
+//! a Rattle `&[u8]` is always in bounds, so that class is ruled out by construction.
+
+#![targets("x86_64-linux")]
+
+use std::io;
+
+pub const OK: u8 = 0;
+pub const EPERM: u8 = 1;
+pub const EACCES: u8 = 13;
+pub const EINVAL: u8 = 22;
+pub const ENAMETOOLONG: u8 = 36;
+pub const MAX_PATH: usize = 256;
+pub const RIGHTS_MASK: u32 = 3;
+
+/// The per-byte rule of check_path(): control bytes, and what may follow a '/'.
+#[total]
+fn safe_at(p: &[u8], i: usize) -> bool
+    requires { i < length p.now }
+    ensures sound { result ≡ true → specs.SafeAt p.now i }
+    ensures complete { specs.SafeAt p.now i → result ≡ true }
+{
+    let len = p.len();
+    let b = p[i];
+    if i > 0 && (b < 32 || b == 127 || b == 92) {
+        return false;
+    }
+    if b != 47 {
+        return true;
+    }
+    if i + 1 >= len {
+        return false;
+    }
+    let c = p[i + 1];
+    if c == 47 {
+        return false;
+    }
+    if c != 46 {
+        return true;
+    }
+    if i + 2 >= len {
+        return false;
+    }
+    let d = p[i + 2];
+    if d == 47 {
+        return false;
+    }
+    if d != 46 {
+        return true;
+    }
+    if i + 3 >= len {
+        return false;
+    }
+    p[i + 3] != 47
+}
+
+#[total]
+pub fn check_path(p: &[u8]) -> u8
+    ensures sound { result ≡ 0 → specs.Confined p.now }
+    ensures complete { specs.Confined p.now → result ≡ 0 }
+    ensures empty { length p.now ≡ 0 → result ≡ 22 }
+    ensures too_long { 256 < length p.now → result ≡ 36 }
+    ensures codes { (result ≡ 0) ⊎ (result ≡ 13) ⊎ (result ≡ 22) ⊎ (result ≡ 36) }
+{
+    let len = p.len();
+    if len == 0 {
+        return EINVAL;
+    }
+    if len > MAX_PATH {
+        return ENAMETOOLONG;
+    }
+    if p[0] != 47 {
+        return EACCES;
+    }
+    let mut i: usize = 0;
+    while i < len {
+        if !safe_at(p, i) {
+            return EACCES;
+        }
+        i += 1;
+    }
+    OK
+}
+
+#[total]
+pub fn is_net(p: &[u8]) -> bool
+    ensures yes { result ≡ true → specs.IsNet p.now }
+    ensures no { specs.IsNet p.now → result ≡ true }
+{
+    let len = p.len();
+    if len < 8 {
+        return false;
+    }
+    if p[0] != 47 || p[1] != 109 || p[2] != 110 || p[3] != 116 || p[4] != 47 || p[5] != 110 || p[6] != 101 || p[7] != 116 {
+        return false;
+    }
+    len == 8 || p[8] == 47
+}
+
+/// cap_check_rights(held, needed, path) with the process taint latch passed in.
+#[total]
+pub fn check_rights(held: u32, needed: u32, p: &[u8], tainted: bool) -> u8
+    ensures sound_ok { result ≡ 0 → specs.Confined p.now × (bit_and held needed ≡ needed) × (0 < needed) × (needed ≤ 3) × (held ≤ 3) }
+    ensures taint_blocks_net { result ≡ 0 → tainted ≡ true → ¬ (specs.IsNet p.now) }
+    ensures malformed { needed ≡ 0 → result ≡ 22 }
+    ensures complete { specs.Confined p.now → (0 < needed) → (needed ≤ 3) → (held ≤ 3) → (bit_and held needed ≡ needed) → (tainted ≡ true → ¬ (specs.IsNet p.now)) → result ≡ 0 }
+    ensures eperm { specs.Confined p.now → (0 < needed) → (needed ≤ 3) → (held ≤ 3) → (bit_and held needed ≡ needed) → tainted ≡ true → specs.IsNet p.now → result ≡ 1 }
+{
+    if needed == 0 || needed > RIGHTS_MASK || held > RIGHTS_MASK {
+        return EINVAL;
+    }
+    let r = check_path(p);
+    if r != OK {
+        return r;
+    }
+    if (held & needed) != needed {
+        return EACCES;
+    }
+    if tainted && is_net(p) {
+        return EPERM;
+    }
+    OK
+}
+
+/// Oracle wire: 512-byte records [held, needed, tainted, len_lo, len_hi, 0, 0, 0, path[504]].
+/// len 0xFFFF marks padding. Writes one code byte per real record.
+#[unconfined]
+fn main() -> u8 {
+    let mut buffer = [0u8; 4096];
+    let mut out = [0u8; 8];
+    loop {
+        let mut filled: usize = 0;
+        'fill: while filled < 4096 {
+            let n = match io::read(0, buffer.split_at_mut(filled).1) { Ok(n) => n, Err(_) => return 1 };
+            if n == 0 {
+                break 'fill;
+            }
+            filled += n;
+        }
+        let records = filled / 512;
+        let mut r: usize = 0;
+        let mut k: usize = 0;
+        while r < records {
+            let base = r * 512;
+            let len = (buffer[base + 3] as usize) + 256 * (buffer[base + 4] as usize);
+            if len <= 504 {
+                let held = buffer[base] as u32;
+                let needed = buffer[base + 1] as u32;
+                let tainted = buffer[base + 2] != 0;
+                let path = buffer.split_at(base + 8).1.split_at(len).0;
+                out[k] = check_rights(held, needed, path, tainted);
+                k += 1;
+            }
+            r += 1;
+        }
+        let mut rest: &[u8] = out.split_at(k).0;
+        while rest.len() > 0 {
+            let w = match io::write(1, rest) { Ok(w) => w, Err(_) => return 1 };
+            rest = rest.split_at(w).1;
+        }
+        if filled < 4096 {
+            return 0;
+        }
+    }
+}

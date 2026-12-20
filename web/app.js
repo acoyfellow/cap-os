@@ -540,7 +540,7 @@ const cosmic = createCosmic(canvas, {
     const metrics = [
       ["mSize", "ZIG / C KERNEL (GZIP-9)", "699–707 B", "vs 1,784,360 B Linux", PAL.acid],
       ["mCompile", "V8 WASM COMPILE", "~1.0 ms", "cold · 0.03 ms warm · node v26", PAL.nova],
-      ["mTests", "CONFORMANCE + MCP", "117 / 117", "113 Kernel/Gate + 4 Runtime/MCP", PAL.solar],
+      ["mTests", "CONFORMANCE + MCP", "118 / 118", "113 Kernel/Gate + 5 Runtime/MCP", PAL.solar],
     ];
     for (const [id, k, v, sub, colr] of metrics) {
       const b = B(id);

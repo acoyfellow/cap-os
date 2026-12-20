@@ -1,0 +1,19 @@
+name: cap-os CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  conformance-and-runtime:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run kernel + gate conformance suite (113 checks)
+        run: node harness/conformance.mjs
+      - name: Run runtime + stdio MCP e2e tests (5 checks)
+        run: node harness/runtime.test.mjs

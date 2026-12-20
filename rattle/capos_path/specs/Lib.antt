@@ -1,0 +1,30 @@
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], false, true, ℕ, ⊤, ◌+◌, ◌<◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌, length, bit_and
+from native.List use get_or
+
+-- A byte of the path, or 256 (never a byte) past its end.
+abbrev pub at : List ℕ → ℕ → ℕ
+at p i = get_or p i 256
+
+-- A segment ends at j: the end of the path or a '/'.
+abbrev pub Term : List ℕ → ℕ → Type 0
+Term p j = (j ≡ length p) ⊎ (at p j ≡ 47)
+
+-- Everything cap-os's check_path() demands of the byte at i.
+abbrev pub SafeAt : List ℕ → ℕ → Type 0
+SafeAt p i =
+  ((0 < i) → (32 ≤ at p i) × (at p i ≢ 127) × (at p i ≢ 92)) ×
+  (at p i ≡ 47 →
+     (i + 1 < length p) × (at p (i + 1) ≢ 47) ×
+     ¬ ((at p (i + 1) ≡ 46) × Term p (i + 2)) ×
+     ¬ ((at p (i + 1) ≡ 46) × (at p (i + 2) ≡ 46) × Term p (i + 3)))
+
+-- Absolute, at most 256 bytes, no empty / "." / ".." segment, no control byte, DEL or backslash.
+abbrev pub Confined : List ℕ → Type 0
+Confined p = (0 < length p) × (length p ≤ 256) × (at p 0 ≡ 47) × ((i : ℕ) → i < length p → SafeAt p i)
+
+-- "/mnt/net" or "/mnt/net/..."
+abbrev pub IsNet : List ℕ → Type 0
+IsNet p = (8 ≤ length p) × (at p 0 ≡ 47) × (at p 1 ≡ 109) × (at p 2 ≡ 110) × (at p 3 ≡ 116) ×
+          (at p 4 ≡ 47) × (at p 5 ≡ 110) × (at p 6 ≡ 101) × (at p 7 ≡ 116) × ((length p ≡ 8) ⊎ (at p 8 ≡ 47))
