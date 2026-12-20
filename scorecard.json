@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-20T17:30:00Z",
+  "generatedAt": "2026-12-20T20:35:00Z",
   "abi": "cap-os-v2",
   "toolchain": {
     "zig": "0.16.0",
@@ -30,10 +30,10 @@
   },
   "conformance": {
     "command": "node harness/conformance.mjs && node harness/runtime.test.mjs",
-    "kernelAndGatePassed": 113,
+    "kernelAndGatePassed": 116,
     "runtimeAndMcpPassed": 5,
-    "passed": 118,
-    "total": 118
+    "passed": 121,
+    "total": 121
   },
   "compileTiming": {
     "coldCommand": "node harness/bench-compile.mjs 21",
@@ -79,6 +79,23 @@
       "inputsChecked": 262282,
       "nativeInputsChecked": 262328,
       "conformance": "3/3 PASS (emulated) + 262,328/262,328 native x86-64 Rosetta 2 check"
+    },
+    {
+      "lang": "aarch64 cap_gate leaf (zerolang v0.14.0 verified)",
+      "file": "zero/cap_gate_arm64.hex",
+      "source": "zero/cap_gate_arm64.s",
+      "role": "Fail-closed AArch64 policy-gate leaf (hand-written asm; verified by zero v0.14.0)",
+      "rawBytes": 64,
+      "instructions": 16,
+      "sha256": "30bcfc194ec7a02c035d2f72fc9f423af9e0f5c89aa613585687ca3558dcd947",
+      "zeroVersion": "0.14.0",
+      "zeroBinarySha256": "d596001081b8771ec6cfed65da58dac425d649f8c1aaa6d3997500fee94d0ebb",
+      "zeroVerifyLeaf": "ok (profile zerolang-leaf-arm64-v1, 0 loops, 0 stackBytes, 0 calls)",
+      "zeroTraceLeaf": "ok (outcome returned, 4 steps, -13 EACCES on reserved bits)",
+      "zeroFuzz": "ok (250/250 cases exited, 0 crashes, seed 42)",
+      "inputsChecked": 262282,
+      "nativeArm64Checked": 262328,
+      "conformance": "3/3 PASS (emulated + native Apple Silicon ARM64 0 mismatches)"
     },
     {
       "lang": "Ultra",

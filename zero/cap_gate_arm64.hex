@@ -1,0 +1,7 @@
+; cap-os capability-gate leaf — AArch64 (AAPCS64) machine code, 64 bytes, fail-closed.
+; Source: zero/cap_gate_arm64.s (assembled with `zig cc -target aarch64-linux-none -c` + `zig objcopy -O binary -j .text`).
+; Verified by zerolang v0.14.0 (`zero verify-leaf --target linux-aarch64`) and exhaustively
+; over all 2^18 well-formed + reserved-bit inputs in harness/conformance.mjs.
+; in : x0 = u64 [held:8 @0 | needed:8 @8 | tainted:1 @16 | is_net:1 @17 | reserved:46 must be 0]
+; out: w0 = 0 ALLOW | -13 EACCES (reserved bits, needed==0, missing rights) | -1 EPERM (tainted && is_net)
+01 fc 52 d3 a1 01 00 b5 01 3c 08 53 61 01 00 34 02 00 01 0a 5f 00 01 6b 01 01 00 54 01 7c 10 53 3f 0c 00 71 60 00 00 54 00 00 80 52 c0 03 5f d6 00 00 80 12 c0 03 5f d6 80 01 80 12 c0 03 5f d6

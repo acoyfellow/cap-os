@@ -119,15 +119,21 @@ export fn cap_copy_file(src: [*]const u8, sl: u32, dst: [*]const u8, dl: u32) i3
 }`,
   },
   zero: {
-    label: "Zero v0.12",
+    label: "Zero v0.14",
     lang: "rust",
-    meta: "zero/cap_gate.hex · 54 B x86-64 · hand-written asm (zero/cap_gate.s) · 262,282 inputs · 3/3 PASS",
-    code: `// fail-closed gate leaf — rdi = [held:8 | needed:8 | tainted:1 | is_net:1 | rsv:46=0]
-// 48 89 f8 48 c1 e8 12 75 27  -> shr rax, 18 ; jnz .eacces  (reserved bits)
-// 89 f8 c1 e8 08 0f b6 c8     -> ecx = needed ; test ecx, ecx ; jz .eacces
-// 89 fa 21 ca 39 ca 75 13     -> (held & needed) == needed
-// 89 f8 c1 e8 10 83 f8 03     -> (tainted && is_net) ? -1 (EPERM) : 0 (ALLOW)
-// 31 c0 c3 | b8 ff ff ff ff c3 | b8 f3 ff ff ff c3`,
+    meta: "zero/cap_gate.hex (54 B x86-64) + zero/cap_gate_arm64.hex (64 B aarch64) · verified by zero v0.14.0 · 6/6 PASS",
+    code: `// AArch64 fail-closed gate leaf (64 B, 16 insns) — verified by zero v0.14.0
+// x0 = [held:8 | needed:8 | tainted:1 | is_net:1 | reserved:46 = 0]
+lsr  x1, x0, #18      // 01 fc 52 d3 — reserved bits set?
+cbnz x1, .eacces      // a1 01 00 b5
+ubfx w1, w0, #8, #8   // 01 3c 08 53 — needed
+cbz  w1, .eacces      // 61 01 00 34
+and  w2, w0, w1       // 02 00 01 0a — (held & needed) == needed
+cmp  w2, w1           // 5f 00 01 6b
+b.ne .eacces          // 01 01 00 54
+lsr  w1, w0, #16      // 01 7c 10 53 — (tainted && is_net) -> -1 EPERM
+cmp  w1, #3 ; b.eq .eperm
+mov  w0, #0 ; ret     // 00 00 80 52 c0 03 5f d6 — ALLOW`,
   },
   ultra: {
     label: "Ultra",
@@ -615,7 +621,7 @@ const cosmic = createCosmic(canvas, {
     const metrics = [
       ["mSize", "ZIG / C KERNEL (GZIP-9)", "699–707 B", "vs 1,784,360 B Linux", PAL.acid],
       ["mCompile", "V8 WASM COMPILE", "~1.0 ms", "cold · 0.03 ms warm", PAL.nova],
-      ["mTests", "CONFORMANCE + MCP", "118 / 118", "113 Kernel + 5 Runtime", PAL.solar],
+      ["mTests", "CONFORMANCE + MCP", "121 / 121", "116 Kernel/Gate + 5 Runtime", PAL.solar],
     ];
     for (const [id, k, v, sub, colr] of metrics) {
       const b = B(id);

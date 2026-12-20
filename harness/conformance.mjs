@@ -417,11 +417,76 @@ function testZeroGate() {
     oldStubMismatches: stubRes?.bad ?? 0, tests: passed + failed - before };
 }
 
+
+// ---------------------------------------------------------------------------
+// zero/cap_gate_arm64.hex: strict AArch64 interpreter for the 64-byte leaf
+// (unsupported encodings throw), checked exhaustively against gateSpec().
+// ---------------------------------------------------------------------------
+export function runArm64(code, x0) {
+  if (code.length % 4 !== 0) throw new Error("unaligned aarch64 code");
+  const r = [BigInt.asUintN(64, x0), 0n, 0n];
+  let pc = 0, zf = false, steps = 0;
+  const u32 = (off) => (code[off] | (code[off + 1] << 8) | (code[off + 2] << 16) | (code[off + 3] << 24)) >>> 0;
+  const s19 = (w) => { const v = (w >>> 5) & 0x7ffff; return (v & 0x40000) ? (v - 0x80000) : v; };
+  while (steps++ < 64) {
+    if (pc < 0 || pc >= code.length) throw new Error(`pc OOB ${pc}`);
+    const w = u32(pc);
+    if (w === 0xd65f03c0) return Number(BigInt.asIntN(32, r[0] & M32)); // ret
+    if (w === 0xd352fc01) { r[1] = r[0] >> 18n; pc += 4; continue; } // lsr x1, x0, #18
+    if (w === 0x53083c01) { r[1] = (r[0] >> 8n) & 0xffn; pc += 4; continue; } // ubfx w1, w0, #8, #8
+    if (w === 0x0a010002) { r[2] = (r[0] & r[1]) & M32; pc += 4; continue; } // and w2, w0, w1
+    if (w === 0x6b01005f) { zf = (r[2] & M32) === (r[1] & M32); pc += 4; continue; } // cmp w2, w1
+    if (w === 0x53107c01) { r[1] = (r[0] & M32) >> 16n; pc += 4; continue; } // lsr w1, w0, #16
+    if (w === 0x71000c3f) { zf = (r[1] & M32) === 3n; pc += 4; continue; } // cmp w1, #3
+    if (w === 0x52800000) { r[0] = 0n; pc += 4; continue; } // mov w0, #0
+    if (w === 0x12800000) { r[0] = 0xffffffffn; pc += 4; continue; } // mov w0, #-1
+    if (w === 0x12800180) { r[0] = 0xfffffff3n; pc += 4; continue; } // mov w0, #-13
+    if (((w & 0xff00001f) >>> 0) === 0xb5000001) { pc += r[1] !== 0n ? s19(w) * 4 : 4; continue; } // cbnz x1, rel
+    if (((w & 0xff00001f) >>> 0) === 0x34000001) { pc += (r[1] & M32) === 0n ? s19(w) * 4 : 4; continue; } // cbz w1, rel
+    if (((w & 0xff00001f) >>> 0) === 0x54000001) { pc += !zf ? s19(w) * 4 : 4; continue; } // b.ne rel
+    if (((w & 0xff00001f) >>> 0) === 0x54000000) { pc += zf ? s19(w) * 4 : 4; continue; } // b.eq rel
+    throw new Error(`unsupported aarch64 word 0x${w.toString(16)} at ${pc}`);
+  }
+  throw new Error("step limit");
+}
+function gateMismatchesArm64(code) {
+  let bad = 0, n = 0;
+  const inputs = [];
+  for (let x = 0; x < 1 << 18; x++) inputs.push(BigInt(x));
+  for (let b = 18n; b < 64n; b++) for (const lo of [0n, 0x303n, 0x30303n]) inputs.push((1n << b) | lo);
+  for (const x of inputs) { n++; let got; try { got = runArm64(code, x); } catch { got = NaN; } if (got !== gateSpec(x)) bad++; }
+  return { n, bad };
+}
+function testZeroGateArm64() {
+  const before = passed + failed, G = "zero/cap_gate_arm64.hex";
+  const code = parseHex(readFileSync(ROOT + "zero/cap_gate_arm64.hex", "utf8"));
+  let res, stubRes;
+  test(G, "exhaustive: 2^18 well-formed + 138 reserved-bit inputs match fail-closed spec", () => {
+    res = gateMismatchesArm64(code); assert.equal(res.bad, 0, `${res.bad}/${res.n} mismatches`);
+  });
+  test(G, "spot checks: allow / -EACCES / -EPERM", () => {
+    assert.equal(runArm64(code, 0x0303n), 0);
+    assert.equal(runArm64(code, 0x0201n), EACCES);
+    assert.equal(runArm64(code, 0x0000n), EACCES);
+    assert.equal(runArm64(code, 0x30303n), EPERM);
+    assert.equal(runArm64(code, 0x10303n), 0);
+    assert.equal(runArm64(code, (1n << 63n) | 0x303n), EACCES);
+  });
+  test(G, "regression: always-allow arm64 stub `mov w0,#0; ret` is rejected by this suite", () => {
+    stubRes = gateMismatchesArm64(Uint8Array.from([0x00, 0x00, 0x80, 0x52, 0xc0, 0x03, 0x5f, 0xd6]));
+    assert.ok(stubRes.bad > 0);
+  });
+  return { name: "Zero cap_gate leaf (aarch64)", file: "zero/cap_gate_arm64.hex", rawBytes: code.length,
+    codeSha256: createHash("sha256").update(code).digest("hex"), inputsChecked: res?.n ?? 0,
+    oldStubMismatches: stubRes?.bad ?? 0, tests: passed + failed - before };
+}
+
 const results = [
   await testKernel("Zig 0.16.0 (wasm32-freestanding, ReleaseSmall)", "build/kernel-zig.wasm"),
   await testKernel("C / Zerolang-backend (zig cc -Oz)", "build/kernel-c.wasm"),
   testHostDirect(),
   testZeroGate(),
+  testZeroGateArm64(),
 ];
 console.log(JSON.stringify({ results, passed, failed, total: passed + failed }, null, 2));
 if (failures.length) { console.error("FAILURES:\n" + failures.join("\n")); process.exit(1); }
