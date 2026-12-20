@@ -5,6 +5,22 @@
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>CAP-OS // 344-BYTE COSMIC ISOLATE KERNEL</title>
   <style>
+    /* Obel Mono — https://typographic.systems/obel-mono — SIL OFL 1.1 (see fonts/OFL.txt). Self-hosted variable WOFF2, CDN fallback. */
+    @font-face {
+      font-family: "Obel Mono";
+      font-style: normal;
+      font-weight: 100 900;
+      font-display: swap;
+      src: url("fonts/ObelMono-VF.woff2") format("woff2"),
+           url("https://spore.customer0.dev/fonts/ObelMono-VF.woff2") format("woff2");
+    }
+    @font-face {
+      font-family: "Obel Mono";
+      font-style: italic;
+      font-weight: 100 900;
+      font-display: swap;
+      src: url("fonts/ObelMono-Italic-VF.woff2") format("woff2");
+    }
     :root {
       --void: #040609;
       --ink: #f4f7f2;
@@ -14,8 +30,8 @@
       --nova: #c084fc;
       --crimson: #ff3b5c;
       --line: rgba(132, 255, 78, 0.22);
-      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --mono: "Obel Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: "Obel Mono", ui-monospace, SFMono-Regular, Menlo, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
     * { box-sizing: border-box; }
     html, body {
@@ -390,7 +406,7 @@
         ctx.fillStyle = tainted ? "#ff3b5c" : (i === 4 ? "#c084fc" : flashColor);
         ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = "#e6f2ea";
-        ctx.font = "700 10px ui-monospace, Menlo, monospace";
+        ctx.font = '700 10px "Obel Mono", ui-monospace, Menlo, monospace';
         ctx.textAlign = "center";
         ctx.fillText(label, x, y - 10);
       });
