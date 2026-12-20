@@ -1,6 +1,4 @@
-// cap-os · Urahara Cut — built 100% on @acoyfellow/cosmic (canvas-native layout)
-// Brand tokens: #000096 ultramarine ground, #f8f8f8 paper boards, #f6001b taint flip,
-// #00ffff active pill, #d6dded soft-blue code cells. Zero gradients, zero shadows, zero rounded cards.
+// cap-os — 699 B capability-native microkernel
 import { row, col, solveLayout, drawTextWrap, createCosmic, tokenize, drawCode } from "./cosmic.js";
 
 const UI_FONT = '"Obel Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
@@ -51,7 +49,7 @@ const S = {
 };
 
 const HERO_COPY =
-  "not an os. not a real one anyway. a 699 byte capability-native kernel with one job: once an agent touches /mnt/secrets, a host latch flips and every /mnt/net read or write fails with -EPERM. no cap_reset().";
+  "A 699-byte capability-native microkernel. Once an agent reads /mnt/secrets, a sticky host latch flips and every /mnt/net read or write fails with -EPERM. No cap_reset().";
 
 const QUICKSTART = {
   mcp: {
@@ -93,7 +91,7 @@ any tools in this repo that touch .env or secrets."`,
 };
 
 const BENCH_FRAMING =
-  "Same fail-closed policy (sticky host taint latch sealing /mnt/net/* reads & writes once a secret is touched, traversal & control-byte rejection, bounds checks) across 4 execution models — mapping binary size vs. compile latency vs. verification against Linux 7.3 (1,784,360 B gz).";
+  "Same fail-closed capability policy across 4 targets — measuring binary size, latency, and verification against Linux 7.3 (1,784,360 B gz).";
 
 const BENCH_ROWS = [
   {
@@ -149,7 +147,7 @@ const BENCH_ROWS = [
 ];
 
 const BENCH_TAKEAWAY =
-  "TAKEAWAY · Zig vs C is an 8 B gzip delta (707 B vs 699 B, both ~2,500× smaller than Linux, ~1.0 ms cold compile, 0 mismatches across 278,326 Rattle diff checks). Dropping the Wasm runtime with a verified Zerolang v0.14.0 ARM64 leaf cuts another 11× to 64 B.";
+  "Zig vs C is an 8 B gzip delta (707 B vs 699 B; ~2,500× smaller than Linux; 0 mismatches across 278,326 Rattle checks). A verified AArch64 leaf drops another 11× to 64 B.";
 
 const LANGS = {
   zig: {
@@ -259,7 +257,7 @@ const app = {
   flipFrames: 0,
   probe: "boot",
   trace: [
-    "[boot] cap-os-v2 mounted on @acoyfellow/cosmic · 5 host imports",
+    "[boot] cap-os-v2 ready · 5 host imports",
     "[ready] tap any syscall probe above (or AUTO-DEMO) to test taint enforcement live.",
   ],
   qsTab: "mcp",
@@ -370,7 +368,7 @@ function layoutPills(ctx, items, startX, startY, maxW, h = S.pillH, gap = S.pill
   return { boxes, height };
 }
 
-// Urahara pill: 999px capsule outline ONLY for buttons/tabs/badges — zero shadow, zero glow
+// Capsule pill button/tab
 function drawPill(ctx, api, x, y, w, h, label, {
   active = false,
   danger = false,
@@ -621,7 +619,7 @@ const cosmic = createCosmic(canvas, {
     }
     if (app.flipFrames > 0) app.flipFrames--;
 
-    // Stepped 12fps motion clock for Urahara halftone & schematic pose cadence
+    // Stepped 12fps motion clock for halftone & schematic cadence
     const stepT = Math.floor(t * 12) / 12;
 
     if (app.demo) {
@@ -656,7 +654,7 @@ const cosmic = createCosmic(canvas, {
       ctx.font = `500 10.5px ${UI_FONT}`;
       setTrack(ctx, "0.14em");
       ctx.textBaseline = "middle";
-      ctx.fillText("CAP-OS · URAHARA CUT · ABI V2 · 699 B · 121/121 PASS", 0, 0);
+      ctx.fillText("CAP-OS · 699 B · 121/121 PASS", 0, 0);
       ctx.restore();
     }
 
@@ -762,7 +760,7 @@ const cosmic = createCosmic(canvas, {
       setTrack(ctx, "0.2em");
       ctx.textBaseline = "middle";
       ctx.fillText(
-        `CAP-OS · URAHARA CUT`,
+        `CAP-OS`,
         b.x + S.pad,
         narrow ? b.y + 22 : b.y + b.h / 2
       );
@@ -805,7 +803,7 @@ const cosmic = createCosmic(canvas, {
       ctx.fillStyle = U.cyan;
       ctx.font = `500 12px ${UI_FONT}`;
       setTrack(ctx, "0.2em");
-      ctx.fillText("CAPABILITY MICROKERNEL · ABI V2", b.x, b.y + 4);
+      ctx.fillText("699 B CAPABILITY-NATIVE MICROKERNEL", b.x, b.y + 4);
 
       ctx.fillStyle = U.white;
       ctx.font = `500 ${narrow ? 36 : 48}px ${UI_FONT}`;
@@ -1159,7 +1157,7 @@ const cosmic = createCosmic(canvas, {
       ctx.textBaseline = "top";
       drawTextWrap(
         ctx,
-        "CAP-OS · URAHARA CUT · RENDERED 100% ON CANVAS BY @acoyfellow/cosmic · OBEL MONO CODE · SPORE + GITHUB",
+        "CAP-OS · 121/121 TESTS PASS · OBEL MONO · SPORE + GITHUB",
         b.x,
         b.y + 4,
         b.w,
@@ -1190,7 +1188,6 @@ if (document.fonts) {
 window.__cosmic = {
   state: () => ({
     framework: "@acoyfellow/cosmic",
-    theme: "urahara-cut",
     abi: "cap-os-v2",
     tainted: app.tainted,
     probe: app.probe,
