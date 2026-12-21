@@ -498,7 +498,32 @@ canvas.addEventListener("pointerleave", () => {
   if (cosmic?.state?.pointer) { cosmic.state.pointer.x = -1; cosmic.state.pointer.y = -1; cosmic.state.pointer.down = false; }
 });
 const spacer = document.getElementById("spacer");
+const codeLayer = document.getElementById("code-layer");
+const selEls = {};
 let lastSpacerH = 0;
+
+function syncSelectable(id, x, docY, w, h, text, { wrap = false, danger = false } = {}) {
+  if (!codeLayer) return;
+  let el = selEls[id];
+  if (!el) {
+    el = document.createElement("pre");
+    el.className = "code-select";
+    el.dataset.block = id;
+    codeLayer.appendChild(el);
+    selEls[id] = el;
+  }
+  const cls = "code-select" + (wrap ? " wrap" : "") + (danger ? " danger" : "");
+  if (el.className !== cls) el.className = cls;
+  const key = `${Math.round(x)},${Math.round(docY)},${Math.round(w)},${Math.round(h)}`;
+  if (el.dataset.rect !== key) {
+    el.dataset.rect = key;
+    el.style.left = Math.round(x) + "px";
+    el.style.top = Math.round(docY) + "px";
+    el.style.width = Math.max(0, Math.round(w)) + "px";
+    el.style.height = Math.max(0, Math.round(h)) + "px";
+  }
+  if (el.textContent !== text) el.textContent = text;
+}
 
 const cosmic = createCosmic(canvas, {
   render(ctx, st, api) {
@@ -810,6 +835,10 @@ const cosmic = createCosmic(canvas, {
           const lm = drawTextWrap(ctx, line, tb.x + 16, ty, tb.w - 32, 20);
           ty += lm.height + 4;
         }
+        syncSelectable("trace", tb.x + 16, tb.y + sy + 14, tb.w - 32, tb.h - 24, app.trace.join("\n"), {
+          wrap: true,
+          danger: traceBlocked,
+        });
       }
 
       // --- SECTION 2: FOUR TARGETS, SAME POLICY (BENCHMARK) ---
@@ -944,12 +973,20 @@ const cosmic = createCosmic(canvas, {
         const cb = { x: ix, y, w: iw, h: langCodeH };
         ctx.fillStyle = CODE_PAL.bg;
         ctx.fillRect(cb.x, cb.y, cb.w, cb.h);
-        drawCode(ctx, langTokens[app.langTab], cb, {
+        const langRes = drawCode(ctx, langTokens[app.langTab], cb, {
           font: `500 11.5px ${FONT}`,
           lineH: S.codeLineH,
           pad: S.codePad,
           pal: CODE_PAL,
         });
+        syncSelectable(
+          "arena-code",
+          cb.x + langRes.gutterW + S.codePad,
+          cb.y + sy,
+          cb.w - langRes.gutterW - S.codePad,
+          cb.h,
+          LANGS[app.langTab].code
+        );
       }
 
       // --- SECTION 3: ADD TO YOUR AGENT ---
@@ -996,12 +1033,20 @@ const cosmic = createCosmic(canvas, {
         const cb = { x: ix, y, w: iw, h: qsCodeH };
         ctx.fillStyle = CODE_PAL.bg;
         ctx.fillRect(cb.x, cb.y, cb.w, cb.h);
-        drawCode(ctx, qsTokens[app.qsTab], cb, {
+        const qsRes = drawCode(ctx, qsTokens[app.qsTab], cb, {
           font: `500 11.5px ${FONT}`,
           lineH: S.codeLineH,
           pad: S.codePad,
           pal: CODE_PAL,
         });
+        syncSelectable(
+          "quickstart-code",
+          cb.x + qsRes.gutterW + S.codePad,
+          cb.y + sy,
+          cb.w - qsRes.gutterW - S.codePad,
+          cb.h,
+          QUICKSTART[app.qsTab].code
+        );
       }
 
       // --- FOOTER ---
