@@ -497,22 +497,8 @@ const canvas = document.getElementById("cosmic");
 canvas.addEventListener("pointerleave", () => {
   if (cosmic?.state?.pointer) { cosmic.state.pointer.x = -1; cosmic.state.pointer.y = -1; cosmic.state.pointer.down = false; }
 });
-canvas.addEventListener(
-  "wheel",
-  (e) => {
-    e.preventDefault();
-    app.scrollY = Math.max(0, Math.min(app.maxScroll, app.scrollY + e.deltaY));
-  },
-  { passive: false }
-);
-let touchY = null;
-canvas.addEventListener("touchstart", (e) => { touchY = e.touches[0]?.clientY ?? null; }, { passive: true });
-canvas.addEventListener("touchmove", (e) => {
-  if (touchY == null) return;
-  const ny = e.touches[0]?.clientY ?? touchY;
-  app.scrollY = Math.max(0, Math.min(app.maxScroll, app.scrollY + (touchY - ny)));
-  touchY = ny;
-}, { passive: true });
+const spacer = document.getElementById("spacer");
+let lastSpacerH = 0;
 
 const cosmic = createCosmic(canvas, {
   render(ctx, st, api) {
@@ -615,9 +601,14 @@ const cosmic = createCosmic(canvas, {
       );
 
       const lay = solveLayout(tree, { x: ox, y: 0, w: maxW });
-      app.maxScroll = Math.max(0, lay.height - h + 24);
-      app.scrollY = Math.max(0, Math.min(app.maxScroll, app.scrollY));
-      const sy = app.scrollY;
+      const totalH = Math.ceil(lay.height);
+      if (spacer && totalH !== lastSpacerH) {
+        lastSpacerH = totalH;
+        spacer.style.height = totalH + "px";
+      }
+      app.maxScroll = Math.max(0, totalH - h);
+      const sy = window.scrollY || 0;
+      app.scrollY = sy;
       const B = (id) => {
         const r = lay.byId[id];
         return { x: r.x, y: r.y - sy, w: r.w, h: r.h };
@@ -1031,6 +1022,7 @@ const cosmic = createCosmic(canvas, {
 });
 
 if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => cosmic.resize()).observe(canvas);
+window.addEventListener("scroll", () => cosmic.wake("scroll"), { passive: true });
 
 if (document.fonts) {
   Promise.all([
@@ -1059,5 +1051,5 @@ window.__cosmic = {
   setQs: (k) => { if (QUICKSTART[k]) app.qsTab = k; cosmic.wake("agent"); return window.__cosmic.state(); },
   setLang: (k) => { if (LANGS[k]) app.langTab = k; cosmic.wake("agent"); return window.__cosmic.state(); },
   setDemo: (v) => { app.demo = Boolean(v); app.demoStart = 0; app.demoBeat = -1; cosmic.wake("agent"); return window.__cosmic.state(); },
-  scrollTo: (y) => { app.scrollY = Math.max(0, Math.min(app.maxScroll, Number(y) || 0)); cosmic.wake("agent"); return app.scrollY; },
+  scrollTo: (y) => { const top = Math.max(0, Math.min(app.maxScroll, Number(y) || 0)); window.scrollTo({ top, behavior: "smooth" }); cosmic.wake("agent"); return top; },
 };
