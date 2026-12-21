@@ -498,29 +498,37 @@ canvas.addEventListener("pointerleave", () => {
   if (cosmic?.state?.pointer) { cosmic.state.pointer.x = -1; cosmic.state.pointer.y = -1; cosmic.state.pointer.down = false; }
 });
 const spacer = document.getElementById("spacer");
-const codeLayer = document.getElementById("code-layer");
+const textLayer = document.getElementById("text-layer");
 const selEls = {};
 let lastSpacerH = 0;
 
-function syncSelectable(id, x, docY, w, h, text, { wrap = false, danger = false } = {}) {
-  if (!codeLayer) return;
+function syncText(id, x, docY, w, h, text, opts = {}) {
+  if (!textLayer) return;
+  const { tag = "div", size = 11.5, weight = 400, lineH = 19, pre = false, ground = false, danger = false, onClick = null } = opts;
   let el = selEls[id];
   if (!el) {
-    el = document.createElement("pre");
-    el.className = "code-select";
+    el = document.createElement(tag);
     el.dataset.block = id;
-    codeLayer.appendChild(el);
+    el.addEventListener("click", () => {
+      const sel = window.getSelection();
+      if (el._onClick && (!sel || sel.isCollapsed)) el._onClick();
+    });
+    textLayer.appendChild(el);
     selEls[id] = el;
   }
-  const cls = "code-select" + (wrap ? " wrap" : "") + (danger ? " danger" : "");
+  el._onClick = onClick;
+  const cls = "sel" + (pre ? " pre" : "") + (ground ? " on-ground" : "") + (danger ? " danger" : "") + (onClick ? " row" : "");
   if (el.className !== cls) el.className = cls;
-  const key = `${Math.round(x)},${Math.round(docY)},${Math.round(w)},${Math.round(h)}`;
+  const key = `${Math.round(x)},${Math.round(docY)},${Math.round(w)},${Math.round(h)},${size},${weight},${lineH}`;
   if (el.dataset.rect !== key) {
     el.dataset.rect = key;
     el.style.left = Math.round(x) + "px";
     el.style.top = Math.round(docY) + "px";
     el.style.width = Math.max(0, Math.round(w)) + "px";
     el.style.height = Math.max(0, Math.round(h)) + "px";
+    el.style.fontSize = size + "px";
+    el.style.fontWeight = String(weight);
+    el.style.lineHeight = lineH + "px";
   }
   if (el.textContent !== text) el.textContent = text;
 }
@@ -695,6 +703,12 @@ const cosmic = createCosmic(canvas, {
         ctx.font = `400 13px ${FONT}`;
         const descY = b.y + titleH + 16;
         const dm = drawTextWrap(ctx, HERO_COPY, b.x, descY, b.w - 8, 22);
+        syncText("hero-title", b.x, b.y + sy + 4, b.w, titleH, "5 syscalls.\n699 bytes.", {
+          tag: "h1", size: narrow ? 32 : 42, weight: 700, lineH: narrow ? 40 : 50, ground: true,
+        });
+        syncText("hero-copy", b.x, descY + sy, b.w - 8, dm.height + 4, HERO_COPY, {
+          tag: "p", size: 13, weight: 400, lineH: 22, ground: true,
+        });
 
         const pl = layoutButtons(ctx, heroLinks, b.x, descY + dm.height + 24, b.w, 32, 10);
         for (const p of pl.boxes) {
@@ -735,6 +749,7 @@ const cosmic = createCosmic(canvas, {
             ctx.fillStyle = "rgba(255,255,255,0.85)";
             ctx.font = `400 11px ${FONT}`;
             ctx.fillText(desc, b.x, ry + 24, b.w);
+            syncText("fact-" + i, b.x, ry + sy, b.w, 44, val + "\n" + desc, { size: 12, weight: 500, lineH: 20, ground: true });
           });
         } else {
           const cw = b.w / 3;
@@ -752,6 +767,7 @@ const cosmic = createCosmic(canvas, {
             ctx.fillStyle = "rgba(255,255,255,0.85)";
             ctx.font = `400 10.5px ${FONT}`;
             ctx.fillText(desc, px, b.y + 44, cw - 28);
+            syncText("fact-" + i, px, b.y + sy + 14, cw - 28, b.h - 24, val + "\n" + desc, { size: 12, weight: 500, lineH: 24, ground: true });
           });
         }
       }
@@ -768,6 +784,7 @@ const cosmic = createCosmic(canvas, {
         ctx.fillStyle = C.ground;
         ctx.font = `700 14px ${FONT}`;
         ctx.fillText("Test the taint latch", ix, y + 2);
+        syncText("probes-title", ix, y + sy + 2, 240, 22, "Test the taint latch", { tag: "h2", size: 14, weight: 700, lineH: 20 });
 
         const statusTxt = app.tainted ? "State: tainted (-EPERM)" : "State: clean";
         ctx.fillStyle = app.tainted ? C.red : C.navy;
@@ -835,9 +852,8 @@ const cosmic = createCosmic(canvas, {
           const lm = drawTextWrap(ctx, line, tb.x + 16, ty, tb.w - 32, 20);
           ty += lm.height + 4;
         }
-        syncSelectable("trace", tb.x + 16, tb.y + sy + 14, tb.w - 32, tb.h - 24, app.trace.join("\n"), {
-          wrap: true,
-          danger: traceBlocked,
+        syncText("trace", tb.x + 16, tb.y + sy + 14, tb.w - 32, tb.h - 24, app.trace.join("\n"), {
+          tag: "pre", size: 11.5, weight: 500, lineH: 20, danger: traceBlocked,
         });
       }
 
@@ -854,11 +870,13 @@ const cosmic = createCosmic(canvas, {
         ctx.fillStyle = C.ground;
         ctx.font = `700 14px ${FONT}`;
         ctx.fillText("Four targets, same policy", ix, y + 2);
+        syncText("arena-title", ix, y + sy + 2, iw, 22, "Four targets, same policy", { tag: "h2", size: 14, weight: 700, lineH: 20 });
         y += 26 + S.innerGap;
 
         ctx.fillStyle = C.navy;
         ctx.font = `400 12px ${FONT}`;
         const fm = drawTextWrap(ctx, BENCH_FRAMING, ix, y, iw, 19);
+        syncText("arena-framing", ix, y + sy, iw, fm.height + 4, BENCH_FRAMING, { tag: "p", size: 12, weight: 400, lineH: 19 });
         y += fm.height + S.innerGap;
 
         // Flat horizontal-rule table (no nested box frame)
@@ -906,6 +924,18 @@ const cosmic = createCosmic(canvas, {
               ctx.fillText(txt, ix + c.x, ry + benchRowH / 2);
               ctx.restore();
             });
+            syncText(
+              "bench-" + (r.key || "ref"),
+              ix + 8, ry + sy + 8, iw - 16, benchRowH - 12,
+              `${r.target}  |  ${r.role}  |  ${r.size}  |  ${r.vsLinux}  |  ${r.latency}  |  ${r.proof}`,
+              { size: 10.5, weight: 400, lineH: 20, onClick: clickable ? () => { app.langTab = r.key; cosmic.wake("tap"); } : null }
+            );
+            syncText(
+              "bench-" + (r.key || "ref"),
+              ix + 8, ry + sy + 8, iw - 16, benchRowH - 12,
+              `${r.target} (${r.size})\n${r.vsLinux} | ${r.latency} | ${r.proof}`,
+              { size: 10.5, weight: 400, lineH: 20, onClick: clickable ? () => { app.langTab = r.key; cosmic.wake("tap"); } : null }
+            );
             if (clickable) {
               api.region({ x: ix, y: ry, w: iw, h: benchRowH, onTap: () => { app.langTab = r.key; } });
             }
@@ -953,6 +983,7 @@ const cosmic = createCosmic(canvas, {
         ctx.font = `400 11.5px ${FONT}`;
         ctx.textBaseline = "top";
         drawTextWrap(ctx, BENCH_FINDING, ix, y, iw, 19);
+        syncText("arena-finding", ix, y + sy, iw, benchFindingH + 4, BENCH_FINDING, { tag: "p", size: 11.5, weight: 400, lineH: 19 });
         y += benchFindingH + S.innerGap + 8;
 
         const tl = layoutButtons(ctx, langTabItems, ix, y, iw);
@@ -968,6 +999,7 @@ const cosmic = createCosmic(canvas, {
         ctx.fillStyle = C.navy;
         ctx.font = `400 11.5px ${FONT}`;
         const mm = drawTextWrap(ctx, LANGS[app.langTab].meta, ix, y, iw, 18);
+        syncText("arena-meta", ix, y + sy, iw, mm.height + 4, LANGS[app.langTab].meta, { size: 11.5, weight: 400, lineH: 18 });
         y += mm.height + S.innerGap;
 
         const cb = { x: ix, y, w: iw, h: langCodeH };
@@ -979,13 +1011,14 @@ const cosmic = createCosmic(canvas, {
           pad: S.codePad,
           pal: CODE_PAL,
         });
-        syncSelectable(
+        syncText(
           "arena-code",
           cb.x + langRes.gutterW + S.codePad,
           cb.y + sy,
           cb.w - langRes.gutterW - S.codePad,
           cb.h,
-          LANGS[app.langTab].code
+          LANGS[app.langTab].code,
+          { tag: "pre", size: 11.5, weight: 500, lineH: S.codeLineH, pre: true }
         );
       }
 
@@ -1001,6 +1034,7 @@ const cosmic = createCosmic(canvas, {
         ctx.fillStyle = C.ground;
         ctx.font = `700 14px ${FONT}`;
         ctx.fillText("Add to your agent", ix, y + 2);
+        syncText("qs-title", ix, y + sy + 2, 220, 22, "Add to your agent", { tag: "h2", size: 14, weight: 700, lineH: 20 });
 
         const copyTxt = t < app.copiedUntil ? "Copied" : "Copy snippet";
         const cw = measureBtnW(ctx, copyTxt, 112);
@@ -1028,6 +1062,7 @@ const cosmic = createCosmic(canvas, {
         ctx.fillStyle = C.navy;
         ctx.font = `400 11.5px ${FONT}`;
         const mm = drawTextWrap(ctx, QUICKSTART[app.qsTab].meta, ix, y, iw, 18);
+        syncText("qs-meta", ix, y + sy, iw, mm.height + 4, QUICKSTART[app.qsTab].meta, { size: 11.5, weight: 400, lineH: 18 });
         y += mm.height + S.innerGap;
 
         const cb = { x: ix, y, w: iw, h: qsCodeH };
@@ -1039,13 +1074,14 @@ const cosmic = createCosmic(canvas, {
           pad: S.codePad,
           pal: CODE_PAL,
         });
-        syncSelectable(
+        syncText(
           "quickstart-code",
           cb.x + qsRes.gutterW + S.codePad,
           cb.y + sy,
           cb.w - qsRes.gutterW - S.codePad,
           cb.h,
-          QUICKSTART[app.qsTab].code
+          QUICKSTART[app.qsTab].code,
+          { tag: "pre", size: 11.5, weight: 500, lineH: S.codeLineH, pre: true }
         );
       }
 
@@ -1056,6 +1092,7 @@ const cosmic = createCosmic(canvas, {
         ctx.font = `400 11px ${FONT}`;
         ctx.textBaseline = "top";
         drawTextWrap(ctx, "cap-os | Obel Mono (SIL OFL 1.1) | Spore + GitHub", b.x, b.y + 4, b.w, 18);
+        syncText("footer", b.x, b.y + sy + 4, b.w, 22, "cap-os | Obel Mono (SIL OFL 1.1) | Spore + GitHub", { size: 11, weight: 400, lineH: 18, ground: true });
       }
     } catch (err) {
       ctx.setTransform(st.dpr || 1, 0, 0, st.dpr || 1, 0, 0);

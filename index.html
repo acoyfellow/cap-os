@@ -19,21 +19,22 @@
       width: 100vw; height: 100vh; touch-action: pan-y; z-index: 0;
     }
     #spacer { width: 1px; height: 100vh; pointer-events: none; }
-    #code-layer {
+    #text-layer {
       position: absolute; top: 0; left: 0; width: 100%;
       pointer-events: none; z-index: 2;
     }
-    .code-select {
+    .sel {
       position: absolute; margin: 0; padding: 0;
       pointer-events: auto; user-select: text; -webkit-user-select: text;
       color: transparent; background: transparent; cursor: text;
-      white-space: pre; overflow: hidden; tab-size: 2;
+      white-space: pre-wrap; word-break: break-word; overflow: hidden; tab-size: 2;
       font-family: "Obel Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-weight: 500; font-size: 11.5px; line-height: 21px;
     }
-    .code-select.wrap { white-space: pre-wrap; word-break: break-word; line-height: 20px; }
-    .code-select::selection { background: rgba(36, 59, 107, 0.28); color: transparent; }
-    .code-select.danger::selection { background: rgba(224, 36, 56, 0.24); color: transparent; }
+    .sel.pre { white-space: pre; word-break: normal; }
+    .sel.row { cursor: pointer; }
+    .sel::selection { background: rgba(36, 59, 107, 0.26); color: transparent; }
+    .sel.on-ground::selection { background: rgba(197, 232, 247, 0.34); color: transparent; }
+    .sel.danger::selection { background: rgba(224, 36, 56, 0.24); color: transparent; }
     .sr-only {
       position: absolute; width: 1px; height: 1px; overflow: hidden;
       clip: rect(0 0 0 0); white-space: nowrap;
@@ -43,15 +44,9 @@
 <body>
   <span aria-hidden="true" style="font-family:'Obel Mono';font-weight:500;position:absolute;opacity:0;pointer-events:none">.</span>
   <canvas id="cosmic" aria-label="cap-os interactive capability microkernel"></canvas>
-  <div id="code-layer"></div>
+  <main id="text-layer" aria-label="cap-os content"></main>
   <div id="spacer" aria-hidden="true"></div>
-  <main class="sr-only">
-    <h1>cap-os: 5 syscalls, 699 bytes</h1>
-    <p>cap-os is a 699-byte capability microkernel for AI agents. Once a process reads /mnt/secrets, a host latch trips and every /mnt/net read or write returns -EPERM for the life of the isolate. There is no cap_reset().</p>
-    <p>121/121 tests pass. C 699 B gz, Zig 707 B gz, AArch64 64 B, x86-64 54 B vs Linux 7.3 1,784,360 B gz (2,553x smaller).</p>
-    <a href="llms.txt">llms.txt</a> · <a href="SKILL.md">SKILL.md</a> · <a href="runtime/cap-os.mjs">cap-os.mjs</a>
-    <div id="sr-status" role="status" aria-live="polite"></div>
-  </main>
-  <script type="module" src="web/app.js?v=8"></script>
+  <div id="sr-status" class="sr-only" role="status" aria-live="polite"></div>
+  <script type="module" src="web/app.js?v=9"></script>
 </body>
 </html>
