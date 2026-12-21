@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://cap-os.customer0.dev/sitemap.xml

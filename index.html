@@ -2,10 +2,48 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#243B6B" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>cap-os: 699 B capability microkernel</title>
   <meta name="description" content="A 699-byte capability microkernel for AI agents. Once a process reads /mnt/secrets, a host latch trips and every /mnt/net read or write returns -EPERM. There is no cap_reset()." />
+  <link rel="canonical" href="https://cap-os.customer0.dev/" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="icon" href="/icons/favicon-32.png" sizes="32x32" type="image/png" />
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+  <meta name="theme-color" content="#243B6B" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="cap-os" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="cap-os" />
+  <meta property="og:title" content="cap-os: 5 syscalls, 699 bytes" />
+  <meta property="og:description" content="A 699-byte capability microkernel for AI agents. Once a process reads /mnt/secrets, a sticky host latch seals /mnt/net with -EPERM. 121/121 tests pass." />
+  <meta property="og:url" content="https://cap-os.customer0.dev/" />
+  <meta property="og:image" content="https://cap-os.customer0.dev/og.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="cap-os: 5 syscalls, 699 bytes capability microkernel" />
+
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="cap-os: 5 syscalls, 699 bytes" />
+  <meta name="twitter:description" content="A 699-byte capability microkernel for AI agents. Touch /mnt/secrets and /mnt/net returns -EPERM for the life of the isolate." />
+  <meta name="twitter:image" content="https://cap-os.customer0.dev/og.png" />
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "cap-os",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "WebAssembly, Linux, macOS, Cloudflare Workers",
+    "url": "https://cap-os.customer0.dev/",
+    "codeRepository": "https://github.com/acoyfellow/cap-os",
+    "description": "A 699-byte capability microkernel for AI agents. Once a process reads /mnt/secrets, a host latch trips and every /mnt/net read or write returns -EPERM.",
+    "softwareVersion": "cap-os-v2"
+  }
+  </script>
+
   <link rel="stylesheet" href="fonts/obel-mono.css" />
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -47,6 +85,11 @@
   <main id="text-layer" aria-label="cap-os content"></main>
   <div id="spacer" aria-hidden="true"></div>
   <div id="sr-status" class="sr-only" role="status" aria-live="polite"></div>
-  <script type="module" src="web/app.js?v=9"></script>
+  <script type="module" src="web/app.js?v=10"></script>
+  <script>
+    if ("serviceWorker" in navigator && location.protocol === "https:" && location.origin !== "null") {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
+  </script>
 </body>
 </html>

@@ -1,0 +1,15 @@
+{
+  "name": "cap-os",
+  "short_name": "cap-os",
+  "description": "A 699-byte capability-native microkernel for AI agents. Touch /mnt/secrets and a sticky host latch seals /mnt/net with -EPERM.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#243B6B",
+  "theme_color": "#243B6B",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
