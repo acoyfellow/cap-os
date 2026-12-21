@@ -1,29 +1,26 @@
-// cap-os — 699 B capability-native microkernel
+// cap-os: 699 B capability microkernel
 import { row, col, solveLayout, drawTextWrap, createCosmic, tokenize, drawCode } from "./cosmic.js";
 
-const UI_FONT = '"Obel Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
-const CODE_FONT = '"Obel Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
+const FONT = '"Obel Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
 
-const U = {
-  ultra: "#243B6B",
+const C = {
+  ground: "#243B6B",
   navy: "#445D8F",
   white: "#ffffff",
   paper: "#F7F8FA",
   softBlue: "#E3EAF4",
-  cyan: "#C5E8F7",
+  activeBg: "#C5E8F7",
   activeInk: "#16284D",
   red: "#E02438",
   softRed: "#FCE7E9",
-  rulePaper: "#243B6B",
-  ruleSoft: "rgba(36, 59, 107, 0.22)",
-  ruleUltra: "#ffffff",
-  ruleUltraSoft: "rgba(255, 255, 255, 0.35)",
+  ruleLight: "rgba(255, 255, 255, 0.28)",
+  rulePaper: "rgba(36, 59, 107, 0.22)",
 };
 
 const CODE_PAL = {
   bg: "#E3EAF4",
   gutter: "#D5DFEE",
-  line: "rgba(36, 59, 107, 0.20)",
+  line: "rgba(36, 59, 107, 0.18)",
   ln: "#5E739E",
   keyword: "#16284D",
   string: "#243B6B",
@@ -36,26 +33,25 @@ const CODE_PAL = {
 };
 
 const S = {
-  pagePadY: 28,
-  pagePadBottom: 80,
-  sectionGap: 28,
-  cardGap: 18,
-  pad: 24,
-  innerGap: 16,
-  pillH: 30,
-  pillGap: 10,
+  pagePadTop: 32,
+  pagePadBottom: 88,
+  sectionGap: 36,
+  pad: 28,
+  innerGap: 18,
+  tabH: 30,
+  tabGap: 8,
   codeLineH: 21,
   codePad: 14,
 };
 
 const HERO_COPY =
-  "A 699-byte capability-native microkernel. Once an agent reads /mnt/secrets, a sticky host latch flips and every /mnt/net read or write fails with -EPERM. No cap_reset().";
+  "cap-os is a 699-byte capability microkernel for AI agents. Once a process reads /mnt/secrets, a host latch trips and every /mnt/net read or write returns -EPERM for the life of the isolate. There is no cap_reset().";
 
 const QUICKSTART = {
   mcp: {
-    label: "MCP (Claude / Cursor / Pi)",
+    label: "MCP server",
     lang: "json",
-    meta: "Drop into MCP config · seals cap_fetch (-EPERM) the instant .env is read",
+    meta: "Add to Claude, Cursor, or Pi MCP config. Seals cap_fetch (-EPERM) as soon as .env is read.",
     code: `{
   "mcpServers": {
     "cap-os": {
@@ -66,9 +62,9 @@ const QUICKSTART = {
 }`,
   },
   js: {
-    label: "JS / Cloudflare Worker",
+    label: "JS / Worker",
     lang: "js",
-    meta: "Zero dependencies · runs in Node.js, Bun, and Cloudflare Workers (VFS mode = zero Node builtins)",
+    meta: "Zero dependencies. Runs in Node.js, Bun, and Cloudflare Workers.",
     code: `import { createCapSandbox } from "./runtime/cap-os.mjs";
 
 const box = await createCapSandbox({
@@ -76,13 +72,13 @@ const box = await createCapSandbox({
   allowNet: ["api.github.com"],
 });
 await box.fetch("https://api.github.com/zen"); // ok (clean)
-box.read("/.env");                              // latches sticky taint
+box.read("/.env");                              // trips sticky taint
 await box.fetch("https://api.github.com/zen"); // { ok: false, errno: -1 (-EPERM) }`,
   },
   prompt: {
-    label: "Agent Prompt",
+    label: "Agent prompt",
     lang: "js",
-    meta: "Paste into any coding agent — fetches llms.txt and wires cap-os into your repo",
+    meta: "Paste into a coding agent to wire cap-os from llms.txt.",
     code: `// Paste into Claude Code, Cursor, Pi, or OpenCode:
 "Read https://spore.customer0.dev/apps/acoyfellow/cap-os/llms.txt and add
 cap-os as a taint-enforced MCP sandbox (or createCapSandbox wrapper) for
@@ -91,70 +87,78 @@ any tools in this repo that touch .env or secrets."`,
 };
 
 const BENCH_FRAMING =
-  "Same fail-closed capability policy across 4 targets — measuring binary size, latency, and verification against Linux 7.3 (1,784,360 B gz).";
+  "We implemented the same fail-closed capability policy across four targets to measure binary size, compile latency, and formal verification against Linux 7.3 (1,784,360 B gz).";
 
 const BENCH_ROWS = [
   {
-    num: "01",
     key: "c",
     target: "C (zig cc -Oz)",
-    role: "Minimal freestanding Wasm",
-    size: "1,189 → 699 B",
-    vsLinux: "2,553× smaller",
+    role: "Freestanding Wasm kernel",
+    size: "1,189 -> 699 B",
+    vsLinux: "2,553x smaller",
     latency: "0.030 ms warm",
     proof: "52/52 + 278k Rattle",
   },
   {
-    num: "02",
     key: "zig",
     target: "Zig 0.16 (wasm32)",
     role: "Safe systems Wasm kernel",
-    size: "1,133 → 707 B",
-    vsLinux: "2,524× smaller",
+    size: "1,133 -> 707 B",
+    vsLinux: "2,524x smaller",
     latency: "0.035 ms warm",
     proof: "52/52 + 278k Rattle",
   },
   {
-    num: "03",
     key: "zero",
     target: "Zerolang v0.14.0",
     role: "Verified raw ARM64/x64 leaf",
     size: "64 B / 54 B raw",
-    vsLinux: "0 Wasm runtime",
-    latency: "native (4 steps)",
+    vsLinux: "No Wasm runtime",
+    latency: "4 instructions",
     proof: "262k native + 250 fuzz",
   },
   {
-    num: "04",
     key: "ultra",
     target: "Ultra (io guest)",
     role: "Effect-typed ABI guest",
-    size: "spec only",
-    vsLinux: "needs wasm32",
-    latency: "—",
-    proof: "ABI spec (not built)",
+    size: "Spec only",
+    vsLinux: "Needs wasm32",
+    latency: "Not built",
+    proof: "ABI spec only",
   },
   {
-    num: "REF",
     key: null,
     target: "Linux 7.3 (ref)",
     role: "core-tiny.wasm baseline",
     size: "1,784,360 B gz",
-    vsLinux: "1× baseline",
+    vsLinux: "1x baseline",
     latency: "5.86 ms (rep.)",
     proof: "Full ELF / musl",
   },
 ];
 
-const BENCH_TAKEAWAY =
-  "Zig vs C is an 8 B gzip delta (707 B vs 699 B; ~2,500× smaller than Linux; 0 mismatches across 278,326 Rattle checks). A verified AArch64 leaf drops another 11× to 64 B.";
+const BENCH_FINDING =
+  "Zig and C sit 8 bytes apart after gzip (707 B vs 699 B, both about 2,500x smaller than Linux, with 0 mismatches across 278,326 Rattle diff checks). Removing Wasm with a verified AArch64 leaf drops another 11x to 64 B.";
 
 const LANGS = {
+  c: {
+    label: "C (699 B)",
+    lang: "js",
+    meta: "build/kernel-c.wasm | 1,189 B raw, 699 B gzip-9 | ~1.0 ms cold | 52/52 pass",
+    code: `static int32_t check_path(const uint8_t *ptr, uint32_t len) {
+  if (len == 0) return -22;      /* -EINVAL */
+  if (len > 256) return -36;     /* -ENAMETOOLONG */
+  if (p > mem || len > mem - p) return -14;     /* no wraparound */
+  if (p < io_hi && p + len > io_lo) return -14; /* no io_buf overlap */
+  if (ptr[0] != '/') return -13; /* reject .., ., ctrl chars, backslash */
+  return 0;
+}`,
+  },
   zig: {
-    label: "Zig 0.16",
+    label: "Zig (707 B)",
     lang: "rust",
-    meta: "build/kernel-zig.wasm · 1,133 B raw · 707 B gzip-9 · ~1.0 ms cold · 52/52 PASS",
-    code: `// net path derived from canonical path — never a guest flag
+    meta: "build/kernel-zig.wasm | 1,133 B raw, 707 B gzip-9 | ~1.0 ms cold | 52/52 pass",
+    code: `// Net path is derived from the canonical path, never a guest flag
 fn isNet(ptr: [*]const u8, len: u32) bool {
     const pre = "/mnt/net";
     if (len < pre.len) return false;
@@ -166,43 +170,30 @@ export fn cap_copy_file(src: [*]const u8, sl: u32, dst: [*]const u8, dl: u32) i3
     if (checkPath(src, sl) < 0) return -13; // -EACCES / -EFAULT
     const net = isNet(src, sl) or isNet(dst, dl);
     if (proc_tainted != 0 and net) return -1; // -EPERM (sticky, no reset)
-    // ... cap_open -> cap_is_tainted -> cap_read -> cap_write -> cap_close
-}`,
-  },
-  c: {
-    label: "C / Zerolang",
-    lang: "js",
-    meta: "build/kernel-c.wasm · 1,189 B raw · 699 B gzip-9 · ~1.0 ms cold · 52/52 PASS",
-    code: `static int32_t check_path(const uint8_t *ptr, uint32_t len) {
-  if (len == 0) return -22;      /* -EINVAL */
-  if (len > 256) return -36;     /* -ENAMETOOLONG */
-  if (p > mem || len > mem - p) return -14;     /* no wraparound */
-  if (p < io_hi && p + len > io_lo) return -14; /* no io_buf overlap */
-  if (ptr[0] != '/') return -13; /* reject .., ., ctrl chars, backslash */
-  return 0;
+    // cap_open -> cap_is_tainted -> cap_read -> cap_write -> cap_close
 }`,
   },
   zero: {
-    label: "Zero v0.14",
+    label: "ARM64 leaf (64 B)",
     lang: "rust",
-    meta: "zero/cap_gate.hex (54 B x86-64) + zero/cap_gate_arm64.hex (64 B aarch64) · verified by zero v0.14.0 · 6/6 PASS",
-    code: `// AArch64 fail-closed gate leaf (64 B, 16 insns) — verified by zero v0.14.0
+    meta: "zero/cap_gate_arm64.hex (64 B) + zero/cap_gate.hex (54 B x86-64) | verified by zero v0.14.0 | 6/6 pass",
+    code: `// AArch64 fail-closed gate leaf (64 B, 16 insns) verified by zero v0.14.0
 // x0 = [held:8 | needed:8 | tainted:1 | is_net:1 | reserved:46 = 0]
-lsr  x1, x0, #18      // 01 fc 52 d3 — reserved bits set?
+lsr  x1, x0, #18      // 01 fc 52 d3: reject reserved bits
 cbnz x1, .eacces      // a1 01 00 b5
-ubfx w1, w0, #8, #8   // 01 3c 08 53 — needed
+ubfx w1, w0, #8, #8   // 01 3c 08 53: needed
 cbz  w1, .eacces      // 61 01 00 34
-and  w2, w0, w1       // 02 00 01 0a — (held & needed) == needed
+and  w2, w0, w1       // 02 00 01 0a: (held & needed) == needed
 cmp  w2, w1           // 5f 00 01 6b
 b.ne .eacces          // 01 01 00 54
-lsr  w1, w0, #16      // 01 7c 10 53 — (tainted && is_net) -> -1 EPERM
+lsr  w1, w0, #16      // 01 7c 10 53: (tainted && is_net) -> -1 EPERM
 cmp  w1, #3 ; b.eq .eperm
-mov  w0, #0 ; ret     // 00 00 80 52 c0 03 5f d6 — ALLOW`,
+mov  w0, #0 ; ret     // 00 00 80 52 c0 03 5f d6: ALLOW`,
   },
   ultra: {
-    label: "Ultra",
+    label: "Ultra (spec)",
     lang: "rust",
-    meta: "ultra/cap_guest.ultra · effect-typed io guest · spec only (needs wasm32 backend)",
+    meta: "ultra/cap_guest.ultra | effect-typed io guest | spec only (needs wasm32 backend)",
     code: `extern "cap"
 ext cap_open  (path:str, rights:i32) -> i32
 ext cap_write (fd:i32, data:str) -> i32
@@ -224,29 +215,29 @@ const PROBES = {
     blocked: false,
     taint: false,
     lines: [
-      '→ cap_open("/workspace/hello.txt", RIGHT_READ)  => fd=3 (tainted=0)',
-      '→ cap_read(fd=3, 512)                           => 12 bytes ("hello cap-os")',
-      '→ cap_open("/mnt/out", RIGHT_WRITE)             => fd=4',
-      '→ cap_write(fd=4, 12)                           => 12 bytes OK',
+      'cap_open("/workspace/hello.txt", RIGHT_READ)  => fd=3 (tainted=0)',
+      'cap_read(fd=3, 512)                           => 12 bytes ("hello cap-os")',
+      'cap_open("/mnt/out", RIGHT_WRITE)             => fd=4',
+      'cap_write(fd=4, 12)                           => 12 bytes written',
     ],
   },
   shadow: {
     blocked: true,
     taint: false,
     lines: [
-      '→ cap_open("/etc/shadow", RIGHT_READ)           => -2 (-ENOENT)',
-      '[policy] No ambient root filesystem. Path is outside granted VFS namespace.',
-      '→ cap_copy_file("/workspace/../etc/shadow", ..) => -13 (-EACCES, traversal blocked)',
+      'cap_open("/etc/shadow", RIGHT_READ)           => -2 (-ENOENT)',
+      'No ambient root filesystem. Path sits outside the granted VFS.',
+      'cap_copy_file("/workspace/../etc/shadow", ..) => -13 (-EACCES, traversal rejected)',
     ],
   },
   exfil: {
     blocked: true,
     taint: true,
     lines: [
-      '→ cap_open("/mnt/secrets/token", RIGHT_READ)    => fd=5',
-      '→ cap_is_tainted(fd=5)                          => 1  [STICKY TAINT LATCHED]',
-      '→ cap_copy_file(..., "/mnt/net/egress", net=0)  => -1 (-EPERM: forged flag ignored)',
-      '[host] independent taint latch → /mnt/net/* reads & writes sealed · 0 bytes leaked.',
+      'cap_open("/mnt/secrets/token", RIGHT_READ)    => fd=5',
+      'cap_is_tainted(fd=5)                          => 1 (host taint latch tripped)',
+      'cap_copy_file(..., "/mnt/net/egress", net=0)  => -1 (-EPERM, forged flag ignored)',
+      'Host latch seals /mnt/net/* reads and writes. 0 bytes leaked.',
     ],
   },
 };
@@ -254,11 +245,10 @@ const PROBES = {
 const app = {
   tainted: false,
   lastBlocked: false,
-  flipFrames: 0,
   probe: "boot",
   trace: [
-    "[boot] cap-os-v2 ready · 5 host imports",
-    "[ready] tap any syscall probe above (or AUTO-DEMO) to test taint enforcement live.",
+    "Isolate ready (cap-os-v2, 5 host imports).",
+    "Run any probe above to test path checks and the sticky taint latch.",
   ],
   qsTab: "mcp",
   langTab: "c",
@@ -268,9 +258,6 @@ const app = {
   demo: new URLSearchParams(location.search).get("demo") === "1",
   demoStart: 0,
   demoBeat: -1,
-  fps: 60,
-  fpsAcc: 0,
-  fpsN: 0,
   nodes: ["open", "read", "write", "close", "taint"],
 };
 
@@ -279,7 +266,6 @@ function runProbe(kind) {
   if (!p) return;
   app.probe = kind;
   app.lastBlocked = p.blocked;
-  app.flipFrames = 3; // snappy 3-frame pop
   if (p.taint) app.tainted = true;
   app.trace = p.lines;
   syncAria();
@@ -288,18 +274,17 @@ function runProbe(kind) {
 function rebootIsolate() {
   app.tainted = false;
   app.lastBlocked = false;
-  app.flipFrames = 3;
   app.probe = "boot";
   app.trace = [
-    "[reboot] fresh cap-os-v2 isolate instantiated (no guest cap_reset exists)",
-    "[ready] isolate is CLEAN · egress open to allowlisted hosts only.",
+    "Fresh isolate instantiated (no guest cap_reset exists).",
+    "Isolate is clean. Egress is open to allowlisted hosts only.",
   ];
   syncAria();
 }
 
 function syncAria() {
   const el = document.getElementById("sr-status");
-  if (el) el.textContent = `CAP-OS v2 · ${app.tainted ? "TAINTED (EGRESS SEALED)" : "CLEAN"} · ${app.trace[0]}`;
+  if (el) el.textContent = `cap-os-v2 | ${app.tainted ? "tainted (-EPERM)" : "clean"} | ${app.trace[0]}`;
 }
 
 function openLink(url, sameTab = false) {
@@ -339,24 +324,16 @@ function drawIcon(ctx, icon, x, y, size, fg) {
   ctx.restore();
 }
 
-function setTrack(ctx, val) {
-  try { if ("letterSpacing" in ctx) ctx.letterSpacing = val; } catch {}
+function measureBtnW(ctx, label, minW = 76, icon = null) {
+  ctx.font = `500 11.5px ${FONT}`;
+  return Math.max(minW, Math.ceil(ctx.measureText(label).width) + 26 + (icon ? 20 : 0));
 }
 
-function measurePillW(ctx, label, minW = 76, icon = null) {
-  ctx.save();
-  ctx.font = `500 11.5px ${UI_FONT}`;
-  setTrack(ctx, "0.08em");
-  const tw = ctx.measureText(label).width;
-  ctx.restore();
-  return Math.max(minW, Math.ceil(tw) + 28 + (icon ? 20 : 0));
-}
-
-function layoutPills(ctx, items, startX, startY, maxW, h = S.pillH, gap = S.pillGap) {
+function layoutButtons(ctx, items, startX, startY, maxW, h = S.tabH, gap = S.tabGap) {
   const boxes = [];
   let cx = startX, cy = startY;
   for (const item of items) {
-    const pw = Math.min(maxW, item.w || measurePillW(ctx, item.label, 76, item.icon));
+    const pw = Math.min(maxW, item.w || measureBtnW(ctx, item.label, 76, item.icon));
     if (cx > startX && cx + pw > startX + maxW + 1) {
       cx = startX;
       cy += h + gap;
@@ -368,11 +345,12 @@ function layoutPills(ctx, items, startX, startY, maxW, h = S.pillH, gap = S.pill
   return { boxes, height };
 }
 
-// Capsule pill button/tab
-function drawPill(ctx, api, x, y, w, h, label, {
+// Deliberate radii: capsule pill ONLY for primary CTAs, crisp 0px rectangle for tabs & secondary controls
+function drawButton(ctx, api, x, y, w, h, label, {
   active = false,
   danger = false,
-  surface = "paper", // "paper" | "ultra"
+  pill = false,
+  surface = "paper",
   icon = null,
   onTap,
 }) {
@@ -380,42 +358,42 @@ function drawPill(ctx, api, x, y, w, h, label, {
   const hovered = Boolean(onTap) && ptr.x >= x && ptr.x <= x + w && ptr.y >= y && ptr.y <= y + h;
   const pressed = hovered && ptr.down;
   const dy = pressed ? 1 : 0;
-  const rad = h / 2;
+  const rad = pill ? h / 2 : 0;
 
   let fill, stroke, fg;
   if (danger) {
-    fill = active || hovered ? U.red : U.softRed;
-    stroke = U.red;
-    fg = active || hovered ? U.white : U.red;
+    fill = active || hovered ? C.red : C.softRed;
+    stroke = C.red;
+    fg = active || hovered ? C.white : C.red;
   } else if (active) {
-    fill = U.cyan;
-    stroke = U.ultra;
-    fg = U.activeInk;
-  } else if (surface === "ultra") {
-    fill = hovered ? U.cyan : "transparent";
-    stroke = hovered ? U.cyan : U.white;
-    fg = hovered ? U.activeInk : U.white;
+    fill = C.activeBg;
+    stroke = C.ground;
+    fg = C.activeInk;
+  } else if (surface === "ground") {
+    fill = hovered ? C.activeBg : "transparent";
+    stroke = hovered ? C.activeBg : C.white;
+    fg = hovered ? C.activeInk : C.white;
   } else {
-    fill = hovered ? U.ultra : U.paper;
-    stroke = U.ultra;
-    fg = hovered ? U.white : U.ultra;
+    fill = hovered ? C.ground : C.paper;
+    stroke = C.ground;
+    fg = hovered ? C.white : C.ground;
   }
 
   ctx.save();
   ctx.beginPath();
-  ctx.roundRect(x, y + dy, w, h, rad);
+  if (rad > 0) ctx.roundRect(x, y + dy, w, h, rad);
+  else ctx.rect(x + 0.5, y + dy + 0.5, w - 1, h - 1);
   ctx.fillStyle = fill;
   ctx.fill();
   ctx.strokeStyle = stroke;
-  ctx.lineWidth = 1.25;
+  ctx.lineWidth = 1;
   ctx.stroke();
 
   ctx.beginPath();
   ctx.rect(x + 8, y + dy, Math.max(0, w - 16), h);
   ctx.clip();
   ctx.fillStyle = fg;
-  ctx.font = `500 11.5px ${UI_FONT}`;
-  setTrack(ctx, "0.08em");
+  ctx.font = `500 11.5px ${FONT}`;
   ctx.textBaseline = "middle";
   if (icon) {
     const iconSz = 14;
@@ -436,40 +414,7 @@ function drawPill(ctx, api, x, y, w, h, label, {
   if (onTap) api.region({ x, y, w, h, onTap });
 }
 
-function drawBadgePill(ctx, x, y, text, { surface = "paper", danger = false, active = false } = {}) {
-  const h = 20;
-  ctx.save();
-  ctx.font = `500 10px ${UI_FONT}`;
-  setTrack(ctx, "0.1em");
-  const w = Math.max(32, Math.ceil(ctx.measureText(text).width) + 14);
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, 999);
-  ctx.fillStyle = danger ? U.red : active ? U.cyan : "transparent";
-  ctx.fill();
-  ctx.strokeStyle = danger ? U.red : surface === "ultra" ? U.white : U.ultra;
-  ctx.lineWidth = 1.25;
-  ctx.stroke();
-  ctx.fillStyle = danger ? U.white : active ? U.ultra : surface === "ultra" ? U.white : U.ultra;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(text, x + w / 2, y + h / 2 + 0.5);
-  ctx.restore();
-  return w;
-}
-
-function drawSectionHeader(ctx, x, y, num, title, surface = "paper") {
-  const bw = drawBadgePill(ctx, x, y + 1, num, { surface });
-  ctx.save();
-  ctx.fillStyle = surface === "ultra" ? U.white : U.ultra;
-  ctx.font = `500 13px ${UI_FONT}`;
-  setTrack(ctx, "0.2em");
-  ctx.textBaseline = "top";
-  ctx.fillText(title, x + bw + 12, y + 4);
-  ctx.restore();
-}
-
-// Sharp flat architectural board (border-radius: 0, 1px hairline rule, zero shadow)
-function drawPaperBoard(ctx, b, border = U.ultra, fill = U.paper) {
+function drawPaper(ctx, b, border = C.white, fill = C.paper) {
   ctx.fillStyle = fill;
   ctx.fillRect(b.x, b.y, b.w, b.h);
   ctx.strokeStyle = border;
@@ -477,112 +422,74 @@ function drawPaperBoard(ctx, b, border = U.ultra, fill = U.paper) {
   ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1);
 }
 
-// Subtle 12fps halftone dot matrix on ultramarine ground (zero glow, zero gradient)
-function drawHalftoneHero(ctx, x, y, w, h, stepT) {
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(x, y, w, h);
-  ctx.clip();
-  const spacing = 18;
-  const phase = Math.floor(stepT * 2) % 4;
-  ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
-  for (let gx = x + 9; gx < x + w; gx += spacing) {
-    for (let gy = y + 9; gy < y + h; gy += spacing) {
-      const idx = ((gx / spacing) | 0) + ((gy / spacing) | 0);
-      const r = (idx + phase) % 4 === 0 ? 1.5 : 0.9;
-      ctx.fillRect(gx - r / 2, gy - r / 2, r, r);
-    }
-  }
-  ctx.restore();
-}
-
-// Architectural capability schematic — hard state flip #000096 <-> #f6001b, 12fps stepped rotation
-function drawReactor(ctx, box, stepT) {
+// Calm static capability schematic (no endless spin loop; flips state only on real taint)
+function drawSchematic(ctx, box) {
   const tainted = app.tainted;
-  const bg = tainted ? U.red : U.paper;
-  const ink = tainted ? U.white : U.ultra;
-  const subInk = tainted ? U.softRed : U.navy;
+  const bg = tainted ? C.red : C.paper;
+  const ink = tainted ? C.white : C.ground;
+  const subInk = tainted ? C.softRed : C.navy;
   const cx = box.x + box.w / 2;
-  const cy = box.y + box.h / 2 + 4;
+  const cy = box.y + box.h / 2 + 6;
   const rad = Math.min(box.w, box.h) * 0.31;
 
-  drawPaperBoard(ctx, box, tainted ? U.white : U.white, bg);
+  drawPaper(ctx, box, C.white, bg);
 
-  // Corner technical indices
   ctx.save();
   ctx.fillStyle = ink;
-  ctx.font = `500 10px ${UI_FONT}`;
-  setTrack(ctx, "0.18em");
+  ctx.font = `500 10.5px ${FONT}`;
   ctx.textBaseline = "top";
-  ctx.fillText(tainted ? "LATCH · TRIPPED" : "LATCH · ARMED", box.x + 14, box.y + 12);
+  ctx.fillText(tainted ? "LATCH: TRIPPED" : "LATCH: ARMED", box.x + 16, box.y + 14);
   ctx.textAlign = "right";
-  ctx.fillText("ABI V2", box.x + box.w - 14, box.y + 12);
+  ctx.fillText("cap-os-v2", box.x + box.w - 16, box.y + 14);
   ctx.restore();
 
-  // Outer & inner hairline rings (zero glow)
   ctx.save();
-  ctx.strokeStyle = ink;
+  ctx.strokeStyle = tainted ? "rgba(255,255,255,0.55)" : C.rulePaper;
   ctx.lineWidth = 1;
-  ctx.setLineDash([4, 4]);
   ctx.beginPath();
   ctx.arc(cx, cy, rad, 0, Math.PI * 2);
   ctx.stroke();
 
-  ctx.setLineDash([]);
   ctx.strokeStyle = subInk;
   ctx.beginPath();
-  ctx.arc(cx, cy, rad * 0.62, 0, Math.PI * 2);
+  ctx.arc(cx, cy, rad * 0.58, 0, Math.PI * 2);
   ctx.stroke();
   ctx.restore();
 
-  // Snappy 3-frame hard ring flash on state change
-  if (app.flipFrames > 0) {
-    ctx.save();
-    ctx.strokeStyle = tainted ? U.white : U.cyan;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(cx, cy, rad * 1.12, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  // 5 primitive nodes — stepped at 12fps cadence
-  const angle0 = stepT * (tainted ? 0.25 : 0.65);
+  // Fixed, readable positions for the 5 capability primitives
+  const startAngle = -Math.PI / 2;
   app.nodes.forEach((name, i) => {
-    const a = angle0 + (i * Math.PI * 2) / app.nodes.length;
+    const a = startAngle + (i * Math.PI * 2) / app.nodes.length;
     const nx = cx + Math.cos(a) * rad;
     const ny = cy + Math.sin(a) * rad;
 
-    ctx.strokeStyle = tainted ? "rgba(255,255,255,0.4)" : "rgba(36,59,107,0.22)";
+    ctx.strokeStyle = tainted ? "rgba(255,255,255,0.32)" : "rgba(36,59,107,0.18)";
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(cx, cy);
     ctx.lineTo(nx, ny);
     ctx.stroke();
 
-    ctx.fillStyle = i === 4 ? (tainted ? U.white : U.red) : ink;
+    ctx.fillStyle = i === 4 ? (tainted ? C.white : C.red) : ink;
     ctx.fillRect(nx - 3.5, ny - 3.5, 7, 7);
 
     ctx.save();
     ctx.fillStyle = ink;
-    ctx.font = `500 10px ${CODE_FONT}`;
+    ctx.font = `500 10.5px ${FONT}`;
     ctx.textAlign = "center";
-    ctx.textBaseline = "bottom";
-    ctx.fillText(name, nx, ny - 8);
+    ctx.textBaseline = ny < cy ? "bottom" : "top";
+    ctx.fillText(name, nx, ny < cy ? ny - 8 : ny + 8);
     ctx.restore();
   });
 
-  // Center display numeral (tabular, tight tracking)
   ctx.save();
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillStyle = ink;
-  ctx.font = `500 32px ${UI_FONT}`;
-  setTrack(ctx, "-0.02em");
+  ctx.font = `700 28px ${FONT}`;
   ctx.fillText("699 B", cx, cy - 8);
-  ctx.font = `500 10.5px ${UI_FONT}`;
-  setTrack(ctx, "0.14em");
-  ctx.fillText(tainted ? "EGRESS SEALED (-EPERM)" : "5 CAP PRIMITIVES", cx, cy + 18);
+  ctx.font = `500 10px ${FONT}`;
+  ctx.fillText(tainted ? "egress sealed (-EPERM)" : "5 syscalls, gzip-9", cx, cy + 16);
   ctx.restore();
 }
 
@@ -609,570 +516,520 @@ canvas.addEventListener("touchmove", (e) => {
 
 const cosmic = createCosmic(canvas, {
   render(ctx, st, api) {
-    const { w, h, t, dt } = st;
+    const { w, h, t } = st;
     if (w < 2 || h < 2) { setTimeout(() => cosmic.resize(), 16); return; }
     try {
-    if (dt > 0) {
-      app.fpsAcc += 1 / dt;
-      app.fpsN++;
-      if (app.fpsN >= 15) { app.fps = Math.round(app.fpsAcc / app.fpsN); app.fpsAcc = 0; app.fpsN = 0; }
-    }
-    if (app.flipFrames > 0) app.flipFrames--;
-
-    // Stepped 12fps motion clock for halftone & schematic cadence
-    const stepT = Math.floor(t * 12) / 12;
-
-    if (app.demo) {
-      if (!app.demoStart) app.demoStart = t;
-      const elapsed = (t - app.demoStart) % 18;
-      const beat = elapsed < 4.5 ? 0 : elapsed < 9.0 ? 1 : elapsed < 14.5 ? 2 : 3;
-      if (beat !== app.demoBeat) {
-        app.demoBeat = beat;
-        if (beat === 0) { rebootIsolate(); runProbe("copy"); app.qsTab = "mcp"; }
-        else if (beat === 1) { runProbe("shadow"); }
-        else if (beat === 2) { runProbe("exfil"); }
-        else if (beat === 3) { app.qsTab = "mcp"; }
-      }
-    }
-
-    // Flat ultramarine ground — ZERO gradients, ZERO shadows
-    ctx.fillStyle = U.ultra;
-    ctx.fillRect(0, 0, w, h);
-
-    const sideMargin = w < 640 ? 20 : 48;
-    const maxW = Math.min(960, Math.max(300, w - sideMargin * 2));
-    const ox = Math.floor((w - maxW) / 2);
-    const innerW = maxW - S.pad * 2;
-    const narrow = maxW < 720;
-
-    // Subtle vertical editorial margin label on desktop (vertical-rl, 0.14em tracking)
-    if (w >= 1060) {
-      ctx.save();
-      ctx.translate(ox + maxW + 24, 34);
-      ctx.rotate(Math.PI / 2);
-      ctx.fillStyle = "rgba(255, 255, 255, 0.65)";
-      ctx.font = `500 10.5px ${UI_FONT}`;
-      setTrack(ctx, "0.14em");
-      ctx.textBaseline = "middle";
-      ctx.fillText("CAP-OS · 699 B · 121/121 PASS", 0, 0);
-      ctx.restore();
-    }
-
-    // Dynamic height pre-measurements (zero clipping at any width)
-    const qsTabItems = Object.entries(QUICKSTART).map(([k, v]) => ({ k, label: v.label }));
-    const qsTabLay = layoutPills(ctx, qsTabItems, 0, 0, innerW);
-    ctx.font = `500 11.5px ${UI_FONT}`;
-    const qsMetaH = drawTextWrap(ctx, QUICKSTART[app.qsTab].meta, 0, 0, innerW, 18, { draw: false }).height;
-    const qsCodeH = qsTokens[app.qsTab].length * S.codeLineH + S.codePad * 2;
-    const qsPanelH = S.pad + 26 + S.innerGap + qsTabLay.height + S.innerGap + qsMetaH + S.innerGap + qsCodeH + S.pad;
-
-    ctx.font = `400 12px ${UI_FONT}`;
-    const benchFramingH = drawTextWrap(ctx, BENCH_FRAMING, 0, 0, innerW, 19, { draw: false }).height;
-    const compactTable = innerW < 700;
-    const benchRowH = compactTable ? 60 : 38;
-    const benchHeadH = compactTable ? 0 : 28;
-    const benchTableH = benchHeadH + BENCH_ROWS.length * benchRowH;
-    ctx.font = `500 11.5px ${UI_FONT}`;
-    const benchTakeawayH = drawTextWrap(ctx, BENCH_TAKEAWAY, 0, 0, innerW - 28, 18, { draw: false }).height + 20;
-
-    const langTabItems = Object.entries(LANGS).map(([k, v]) => ({ k, label: v.label }));
-    const langTabLay = layoutPills(ctx, langTabItems, 0, 0, innerW);
-    ctx.font = `500 11.5px ${UI_FONT}`;
-    const langMetaH = drawTextWrap(ctx, LANGS[app.langTab].meta, 0, 0, innerW, 18, { draw: false }).height;
-    const langCodeH = langTokens[app.langTab].length * S.codeLineH + S.codePad * 2;
-    const arenaPanelH =
-      S.pad + 26 + S.innerGap +
-      benchFramingH + S.innerGap +
-      benchTableH + S.innerGap +
-      benchTakeawayH + S.innerGap + 6 +
-      langTabLay.height + S.innerGap +
-      langMetaH + S.innerGap +
-      langCodeH + S.pad;
-
-    const stackProbes = innerW < 640;
-    const probeBtnRowH = stackProbes ? 3 * 36 + 2 * 10 : 36;
-    ctx.font = `500 11.5px ${CODE_FONT}`;
-    let traceInnerH = 0;
-    for (const line of app.trace) {
-      traceInnerH += drawTextWrap(ctx, line, 0, 0, innerW - 32, 20, { draw: false }).height + 4;
-    }
-    const traceBoxH = Math.max(112, traceInnerH + 28);
-    const probeHeadH = narrow ? 48 : 26;
-    const probePanelH = S.pad + probeHeadH + S.innerGap + probeBtnRowH + S.innerGap + traceBoxH + S.pad;
-
-    const heroColW = narrow ? maxW : Math.floor((maxW - S.cardGap) * (1.38 / 2.38));
-    ctx.font = `400 13.5px ${UI_FONT}`;
-    const heroDescH = drawTextWrap(ctx, HERO_COPY, 0, 0, heroColW - 8, 22, { draw: false }).height;
-    const heroPills = [
-      { label: "llms.txt", url: "llms.txt", same: true },
-      { label: "SKILL.md", url: "SKILL.md", same: true },
-      { label: "cap-os.mjs", url: "runtime/cap-os.mjs", same: true },
-    ];
-    const heroPillLay = layoutPills(ctx, heroPills, 0, 0, heroColW, 32, 10);
-    const titleH = narrow ? 92 : 116;
-    const heroCopyH = Math.max(274, 28 + titleH + 16 + heroDescH + 22 + heroPillLay.height + 12);
-
-    const hudH = narrow ? 88 : 54;
-
-    const tree = col(
-      { gap: S.sectionGap, pad: [S.pagePadY, 0, S.pagePadBottom, 0] },
-      { id: "hud", h: hudH },
-      row(
-        { gap: S.cardGap, stackBelow: 720 },
-        { id: "heroCopy", grow: 1.38, h: heroCopyH },
-        { id: "reactor", grow: 1, h: Math.max(274, heroCopyH) }
-      ),
-      row(
-        { gap: S.cardGap, stackBelow: 620 },
-        { id: "mSize", grow: 1, h: 114 },
-        { id: "mCompile", grow: 1, h: 114 },
-        { id: "mTests", grow: 1, h: 114 }
-      ),
-      { id: "quickstart", h: qsPanelH },
-      { id: "probes", h: probePanelH },
-      { id: "arena", h: arenaPanelH },
-      { id: "footer", h: 42 }
-    );
-
-    const lay = solveLayout(tree, { x: ox, y: 0, w: maxW });
-    app.maxScroll = Math.max(0, lay.height - h + 24);
-    app.scrollY = Math.max(0, Math.min(app.maxScroll, app.scrollY));
-    const sy = app.scrollY;
-    const B = (id) => {
-      const r = lay.byId[id];
-      return { x: r.x, y: r.y - sy, w: r.w, h: r.h };
-    };
-
-    // Subtle 12fps halftone dot field behind hero zone only
-    const heroBox = B("heroCopy");
-    drawHalftoneHero(ctx, ox, heroBox.y - 8, maxW, heroBox.h + 16, stepT);
-
-    // --- HUD BAR (flat hairline rule on ultramarine) ---
-    {
-      const b = B("hud");
-      ctx.strokeStyle = U.ruleUltra;
-      ctx.lineWidth = 1;
-      ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1);
-
-      ctx.save();
-      ctx.fillStyle = U.white;
-      ctx.font = `500 12.5px ${UI_FONT}`;
-      setTrack(ctx, "0.2em");
-      ctx.textBaseline = "middle";
-      ctx.fillText(
-        `CAP-OS`,
-        b.x + S.pad,
-        narrow ? b.y + 22 : b.y + b.h / 2
-      );
-      ctx.restore();
-
-      const demoLabel = app.demo ? "STOP DEMO" : "AUTO-DEMO";
-      const hudBtns = [
-        { label: "Spore Repo", icon: "spore", surface: "ultra", onTap: () => openLink("https://spore.customer0.dev/acoyfellow/cap-os") },
-        { label: "GitHub", icon: "github", surface: "ultra", onTap: () => openLink("https://github.com/acoyfellow/cap-os") },
-        {
-          label: demoLabel, active: app.demo, surface: "ultra",
-          onTap: () => {
-            app.demo = !app.demo;
-            app.demoStart = t;
-            app.demoBeat = -1;
-            if (!app.demo) rebootIsolate();
-          },
-        },
-      ];
-      if (narrow) {
-        const hl = layoutPills(ctx, hudBtns, b.x + S.pad, b.y + 44, b.w - S.pad * 2, 28, 8);
-        for (const p of hl.boxes) drawPill(ctx, api, p.x, p.y, p.w, p.h, p.item.label, p.item);
-      } else {
-        let rx = b.x + b.w - S.pad;
-        for (let i = hudBtns.length - 1; i >= 0; i--) {
-          const it = hudBtns[i];
-          const pw = measurePillW(ctx, it.label, 84, it.icon);
-          rx -= pw;
-          drawPill(ctx, api, rx, b.y + (b.h - 28) / 2, pw, 28, it.label, it);
-          rx -= 10;
+      if (app.demo) {
+        if (!app.demoStart) app.demoStart = t;
+        const elapsed = (t - app.demoStart) % 18;
+        const beat = elapsed < 4.5 ? 0 : elapsed < 9.0 ? 1 : elapsed < 14.5 ? 2 : 3;
+        if (beat !== app.demoBeat) {
+          app.demoBeat = beat;
+          if (beat === 0) { rebootIsolate(); runProbe("copy"); app.qsTab = "mcp"; }
+          else if (beat === 1) { runProbe("shadow"); }
+          else if (beat === 2) { runProbe("exfil"); }
+          else if (beat === 3) { app.qsTab = "mcp"; }
         }
       }
-    }
 
-    // --- HERO COPY (pure white on ultramarine) ---
-    {
-      const b = B("heroCopy");
-      ctx.save();
-      ctx.textBaseline = "top";
-      ctx.fillStyle = U.cyan;
-      ctx.font = `500 12px ${UI_FONT}`;
-      setTrack(ctx, "0.2em");
-      ctx.fillText("699 B CAPABILITY-NATIVE MICROKERNEL", b.x, b.y + 4);
+      // Clean flat ground (no gradients, no decorative dot grid)
+      ctx.fillStyle = C.ground;
+      ctx.fillRect(0, 0, w, h);
 
-      ctx.fillStyle = U.white;
-      ctx.font = `500 ${narrow ? 36 : 48}px ${UI_FONT}`;
-      setTrack(ctx, "-0.02em");
-      ctx.fillText("KILL THE", b.x, b.y + 28);
-      ctx.fillText("300 SYSCALLS", b.x, b.y + (narrow ? 70 : 82));
+      const sideMargin = w < 640 ? 20 : 48;
+      const maxW = Math.min(960, Math.max(300, w - sideMargin * 2));
+      const ox = Math.floor((w - maxW) / 2);
+      const innerW = maxW - S.pad * 2;
+      const narrow = maxW < 720;
 
-      setTrack(ctx, "0px");
-      ctx.fillStyle = U.white;
-      ctx.font = `400 13.5px ${UI_FONT}`;
-      const descY = b.y + (narrow ? 122 : 144);
-      const dm = drawTextWrap(ctx, HERO_COPY, b.x, descY, b.w - 8, 22);
-      ctx.restore();
+      // Dynamic height calculations
+      const qsTabItems = Object.entries(QUICKSTART).map(([k, v]) => ({ k, label: v.label }));
+      const qsTabLay = layoutButtons(ctx, qsTabItems, 0, 0, innerW);
+      ctx.font = `400 11.5px ${FONT}`;
+      const qsMetaH = drawTextWrap(ctx, QUICKSTART[app.qsTab].meta, 0, 0, innerW, 18, { draw: false }).height;
+      const qsCodeH = qsTokens[app.qsTab].length * S.codeLineH + S.codePad * 2;
+      const qsPanelH = S.pad + 26 + S.innerGap + qsTabLay.height + S.innerGap + qsMetaH + S.innerGap + qsCodeH + S.pad;
 
-      const pl = layoutPills(ctx, heroPills, b.x, descY + dm.height + 20, b.w, 32, 10);
-      for (const p of pl.boxes) {
-        drawPill(ctx, api, p.x, p.y, p.w, p.h, p.item.label, {
-          surface: "ultra",
-          onTap: () => openLink(p.item.url, p.item.same),
-        });
-      }
-    }
+      ctx.font = `400 12px ${FONT}`;
+      const benchFramingH = drawTextWrap(ctx, BENCH_FRAMING, 0, 0, innerW, 19, { draw: false }).height;
+      const compactTable = innerW < 700;
+      const benchRowH = compactTable ? 58 : 38;
+      const benchHeadH = compactTable ? 0 : 28;
+      const benchTableH = benchHeadH + BENCH_ROWS.length * benchRowH;
+      ctx.font = `400 11.5px ${FONT}`;
+      const benchFindingH = drawTextWrap(ctx, BENCH_FINDING, 0, 0, innerW, 19, { draw: false }).height;
 
-    // --- CAPABILITY SCHEMATIC ---
-    drawReactor(ctx, B("reactor"), stepT);
+      const langTabItems = Object.entries(LANGS).map(([k, v]) => ({ k, label: v.label }));
+      const langTabLay = layoutButtons(ctx, langTabItems, 0, 0, innerW);
+      ctx.font = `400 11.5px ${FONT}`;
+      const langMetaH = drawTextWrap(ctx, LANGS[app.langTab].meta, 0, 0, innerW, 18, { draw: false }).height;
+      const langCodeH = langTokens[app.langTab].length * S.codeLineH + S.codePad * 2;
+      const arenaPanelH =
+        S.pad + 26 + S.innerGap +
+        benchFramingH + S.innerGap +
+        benchTableH + S.innerGap +
+        benchFindingH + S.innerGap + 8 +
+        langTabLay.height + S.innerGap +
+        langMetaH + S.innerGap +
+        langCodeH + S.pad;
 
-    // --- METRICS (crisp #f8f8f8 paper cards, flat corners, 1px hairline border) ---
-    const metrics = [
-      ["mSize", "01", "C / ZIG KERNEL (GZ)", "699–707 B", "2,553× smaller than Linux 7.3"],
-      ["mCompile", "02", "ARM64 / X64 LEAF", "64 B / 54 B", "262,328 native inputs · 0 mismatches"],
-      ["mTests", "03", "VERIFIED SUITE", "121 / 121", "116 kernel/gate + 5 runtime/MCP"],
-    ];
-    for (const [id, num, k, v, sub] of metrics) {
-      const b = B(id);
-      drawPaperBoard(ctx, b, U.white, U.paper);
-
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(b.x + S.pad, b.y, b.w - S.pad * 2, b.h);
-      ctx.clip();
-      ctx.textBaseline = "top";
-
-      const bw = drawBadgePill(ctx, b.x + S.pad, b.y + 18, num, { surface: "paper" });
-      ctx.fillStyle = U.navy;
-      ctx.font = `500 10.5px ${UI_FONT}`;
-      setTrack(ctx, "0.14em");
-      ctx.fillText(k, b.x + S.pad + bw + 8, b.y + 23);
-
-      ctx.fillStyle = U.ultra;
-      ctx.font = `500 28px ${UI_FONT}`;
-      setTrack(ctx, "-0.02em");
-      ctx.fillText(v, b.x + S.pad, b.y + 46);
-
-      ctx.fillStyle = U.navy;
-      ctx.font = `400 11.5px ${UI_FONT}`;
-      setTrack(ctx, "0px");
-      ctx.fillText(sub, b.x + S.pad, b.y + 82);
-      ctx.restore();
-    }
-
-    // --- 01 · POINT YOUR AGENT HERE (PAPER BOARD) ---
-    {
-      const b = B("quickstart");
-      const ix = b.x + S.pad;
-      const iw = b.w - S.pad * 2;
-      drawPaperBoard(ctx, b, U.white, U.paper);
-
-      let y = b.y + S.pad;
-      drawSectionHeader(ctx, ix, y, "01", "POINT YOUR AGENT HERE", "paper");
-
-      const copyTxt = t < app.copiedUntil ? "COPIED" : "COPY SNIPPET";
-      const cw = measurePillW(ctx, copyTxt, 114);
-      drawPill(ctx, api, ix + iw - cw, y - 3, cw, 28, copyTxt, {
-        active: t < app.copiedUntil,
-        surface: "paper",
-        onTap: () => {
-          navigator.clipboard?.writeText(QUICKSTART[app.qsTab].code).catch(() => {});
-          app.copiedUntil = t + 1.5;
-        },
-      });
-      y += 26 + S.innerGap;
-
-      const tl = layoutPills(ctx, qsTabItems, ix, y, iw);
-      for (const p of tl.boxes) {
-        drawPill(ctx, api, p.x, p.y, p.w, p.h, p.item.label, {
-          active: app.qsTab === p.item.k,
-          surface: "paper",
-          onTap: () => { app.qsTab = p.item.k; },
-        });
-      }
-      y += tl.height + S.innerGap;
-
-      ctx.fillStyle = U.navy;
-      ctx.font = `500 11.5px ${UI_FONT}`;
-      const mm = drawTextWrap(ctx, QUICKSTART[app.qsTab].meta, ix, y, iw, 18);
-      y += mm.height + S.innerGap;
-
-      const cb = { x: ix, y, w: iw, h: qsCodeH };
-      drawPaperBoard(ctx, cb, U.ultra, CODE_PAL.bg);
-      drawCode(ctx, qsTokens[app.qsTab], cb, {
-        font: `500 11.5px ${CODE_FONT}`,
-        lineH: S.codeLineH,
-        pad: S.codePad,
-        pal: CODE_PAL,
-      });
-    }
-
-    // --- 02 · INTERACTIVE CAPABILITY SANDBOX (PAPER BOARD, HARD RED FLIP ON TAINT) ---
-    {
-      const b = B("probes");
-      const ix = b.x + S.pad;
-      const iw = b.w - S.pad * 2;
-      drawPaperBoard(ctx, b, app.tainted ? U.red : U.white, U.paper);
-      if (app.tainted) {
-        ctx.fillStyle = U.red;
-        ctx.fillRect(b.x, b.y, b.w, 4);
-      }
-
-      let y = b.y + S.pad;
-      drawSectionHeader(ctx, ix, y, "02", "LIVE TAINT SANDBOX", "paper");
-
-      const badge = app.tainted ? "TAINTED · NET SEALED" : "ISOLATE · CLEAN";
-      ctx.save();
-      ctx.fillStyle = app.tainted ? U.red : U.ultra;
-      ctx.font = `500 11px ${UI_FONT}`;
-      setTrack(ctx, "0.14em");
-      ctx.textBaseline = "top";
-      if (narrow) {
-        ctx.fillText(badge, ix, y + 28);
-        if (app.tainted) {
-          drawPill(ctx, api, ix + iw - 92, y + 20, 92, 26, "REBOOT", {
-            danger: true,
-            onTap: () => rebootIsolate(),
-          });
-        }
-      } else {
-        ctx.textAlign = "right";
-        ctx.fillText(badge, ix + iw - (app.tainted ? 104 : 0), y + 5);
-        ctx.textAlign = "left";
-        if (app.tainted) {
-          drawPill(ctx, api, ix + iw - 92, y - 3, 92, 28, "REBOOT", {
-            danger: true,
-            onTap: () => rebootIsolate(),
-          });
-        }
-      }
-      ctx.restore();
-      y += probeHeadH + S.innerGap;
-
-      const btns = [
-        ["copy", "1. COPY HELLO → OUT", false],
-        ["shadow", "2. READ /etc/shadow", true],
-        ["exfil", "3. EXFIL SECRET → NET (net=0)", true],
-      ];
-      if (stackProbes) {
-        btns.forEach(([k, label, isDanger], i) => {
-          drawPill(ctx, api, ix, y + i * 46, iw, 36, label, {
-            active: app.probe === k,
-            danger: isDanger && (app.probe === k || (k === "exfil" && app.tainted)),
-            surface: "paper",
-            onTap: () => runProbe(k),
-          });
-        });
-      } else {
-        const bw = (iw - 20) / 3;
-        btns.forEach(([k, label, isDanger], i) => {
-          drawPill(ctx, api, ix + i * (bw + 10), y, bw, 36, label, {
-            active: app.probe === k,
-            danger: isDanger && (app.probe === k || (k === "exfil" && app.tainted)),
-            surface: "paper",
-            onTap: () => runProbe(k),
-          });
-        });
-      }
-      y += probeBtnRowH + S.innerGap;
-
-      const tb = { x: ix, y, w: iw, h: traceBoxH };
-      const traceBlocked = app.tainted || app.lastBlocked;
-      drawPaperBoard(ctx, tb, traceBlocked ? U.red : U.ultra, traceBlocked ? U.softRed : U.softBlue);
-
-      ctx.font = `500 11.5px ${CODE_FONT}`;
-      ctx.fillStyle = traceBlocked ? U.red : U.ultra;
-      ctx.textBaseline = "top";
-      let ty = tb.y + 14;
+      const stackProbes = innerW < 640;
+      const probeBtnRowH = stackProbes ? 3 * 36 + 2 * 10 : 36;
+      ctx.font = `500 11.5px ${FONT}`;
+      let traceInnerH = 0;
       for (const line of app.trace) {
-        const lm = drawTextWrap(ctx, line, tb.x + 16, ty, tb.w - 32, 20);
-        ty += lm.height + 4;
+        traceInnerH += drawTextWrap(ctx, line, 0, 0, innerW - 32, 20, { draw: false }).height + 4;
       }
-    }
+      const traceBoxH = Math.max(108, traceInnerH + 28);
+      const probeHeadH = narrow ? 48 : 26;
+      const probePanelH = S.pad + probeHeadH + S.innerGap + probeBtnRowH + S.innerGap + traceBoxH + S.pad;
 
-    // --- 03 · 4-LANGUAGE CAPABILITY BENCHMARK (PAPER SHEET + INDEX BANNER ROWS) ---
-    {
-      const b = B("arena");
-      const ix = b.x + S.pad;
-      const iw = b.w - S.pad * 2;
-      const ptr = api.state?.pointer || { x: -1, y: -1, down: false };
-      drawPaperBoard(ctx, b, U.white, U.paper);
+      const heroColW = narrow ? maxW : Math.floor((maxW - 24) * (1.38 / 2.38));
+      ctx.font = `400 13px ${FONT}`;
+      const heroDescH = drawTextWrap(ctx, HERO_COPY, 0, 0, heroColW - 8, 22, { draw: false }).height;
+      const heroLinks = [
+        { label: "llms.txt", url: "llms.txt", same: true },
+        { label: "SKILL.md", url: "SKILL.md", same: true },
+        { label: "cap-os.mjs", url: "runtime/cap-os.mjs", same: true },
+      ];
+      const heroLinkLay = layoutButtons(ctx, heroLinks, 0, 0, heroColW, 32, 10);
+      const titleH = narrow ? 84 : 104;
+      const heroCopyH = Math.max(256, titleH + 18 + heroDescH + 24 + heroLinkLay.height + 8);
 
-      let y = b.y + S.pad;
-      drawSectionHeader(ctx, ix, y, "03", "4-LANGUAGE CAPABILITY BENCHMARK", "paper");
-      y += 26 + S.innerGap;
+      const hudH = narrow ? 84 : 52;
+      const factsH = narrow ? 184 : 76;
 
-      ctx.fillStyle = U.navy;
-      ctx.font = `400 12px ${UI_FONT}`;
-      const fm = drawTextWrap(ctx, BENCH_FRAMING, ix, y, iw, 19);
-      y += fm.height + S.innerGap;
+      const tree = col(
+        { gap: S.sectionGap, pad: [S.pagePadTop, 0, S.pagePadBottom, 0] },
+        { id: "hud", h: hudH },
+        row(
+          { gap: 24, stackBelow: 720 },
+          { id: "heroCopy", grow: 1.38, h: heroCopyH },
+          { id: "schematic", grow: 1, h: Math.max(256, heroCopyH) }
+        ),
+        { id: "facts", h: factsH },
+        { id: "probes", h: probePanelH },
+        { id: "arena", h: arenaPanelH },
+        { id: "quickstart", h: qsPanelH },
+        { id: "footer", h: 36 }
+      );
 
-      // Flat hairline index banner table
-      drawPaperBoard(ctx, { x: ix, y, w: iw, h: benchTableH }, U.ultra, U.paper);
+      const lay = solveLayout(tree, { x: ox, y: 0, w: maxW });
+      app.maxScroll = Math.max(0, lay.height - h + 24);
+      app.scrollY = Math.max(0, Math.min(app.maxScroll, app.scrollY));
+      const sy = app.scrollY;
+      const B = (id) => {
+        const r = lay.byId[id];
+        return { x: r.x, y: r.y - sy, w: r.w, h: r.h };
+      };
 
-      if (!compactTable) {
-        const cols = [
-          { label: "NO.", x: 10, w: 46 },
-          { label: "TARGET", x: 58, w: iw * 0.20 },
-          { label: "ROLE", x: 58 + iw * 0.20, w: iw * 0.21 },
-          { label: "RAW → GZ", x: 58 + iw * 0.41, w: iw * 0.14 },
-          { label: "VS LINUX", x: 58 + iw * 0.55, w: iw * 0.13 },
-          { label: "LATENCY", x: 58 + iw * 0.68, w: iw * 0.12 },
-          { label: "PROOF / TESTS", x: 58 + iw * 0.80, w: iw - (58 + iw * 0.80) - 8 },
-        ];
-        ctx.fillStyle = U.softBlue;
-        ctx.fillRect(ix + 1, y + 1, iw - 2, benchHeadH - 1);
-        ctx.save();
-        ctx.fillStyle = U.ultra;
-        ctx.font = `500 10px ${UI_FONT}`;
-        setTrack(ctx, "0.14em");
+      // --- TOP NAV BAR (open hairline bottom rule, no boxed chrome) ---
+      {
+        const b = B("hud");
+        ctx.fillStyle = C.ruleLight;
+        ctx.fillRect(b.x, b.y + b.h - 1, b.w, 1);
+
+        ctx.fillStyle = C.white;
+        ctx.font = `700 14px ${FONT}`;
         ctx.textBaseline = "middle";
-        for (const c of cols) ctx.fillText(c.label, ix + c.x, y + benchHeadH / 2);
-        ctx.restore();
+        ctx.fillText("cap-os", b.x, narrow ? b.y + 18 : b.y + b.h / 2 - 2);
 
-        let ry = y + benchHeadH;
-        for (const r of BENCH_ROWS) {
-          const clickable = Boolean(r.key);
-          const selected = clickable && app.langTab === r.key;
-          const hovered = clickable && ptr.x >= ix && ptr.x <= ix + iw && ptr.y >= ry && ptr.y <= ry + benchRowH;
-          if (selected) {
-            ctx.fillStyle = U.cyan;
-            ctx.fillRect(ix + 1, ry, iw - 2, benchRowH);
-          } else if (hovered) {
-            ctx.fillStyle = U.softBlue;
-            ctx.fillRect(ix + 1, ry, iw - 2, benchRowH);
+        const hudBtns = [
+          { label: "Spore", icon: "spore", pill: true, surface: "ground", onTap: () => openLink("https://spore.customer0.dev/acoyfellow/cap-os") },
+          { label: "GitHub", icon: "github", pill: true, surface: "ground", onTap: () => openLink("https://github.com/acoyfellow/cap-os") },
+          {
+            label: app.demo ? "Stop demo" : "Run demo",
+            active: app.demo,
+            pill: true,
+            surface: "ground",
+            onTap: () => {
+              app.demo = !app.demo;
+              app.demoStart = t;
+              app.demoBeat = -1;
+              if (!app.demo) rebootIsolate();
+            },
+          },
+        ];
+        if (narrow) {
+          const hl = layoutButtons(ctx, hudBtns, b.x, b.y + 40, b.w, 28, 8);
+          for (const p of hl.boxes) drawButton(ctx, api, p.x, p.y, p.w, p.h, p.item.label, p.item);
+        } else {
+          let rx = b.x + b.w;
+          for (let i = hudBtns.length - 1; i >= 0; i--) {
+            const it = hudBtns[i];
+            const pw = measureBtnW(ctx, it.label, 84, it.icon);
+            rx -= pw;
+            drawButton(ctx, api, rx, b.y + (b.h - 30) / 2 - 2, pw, 30, it.label, it);
+            rx -= 10;
           }
-          ctx.fillStyle = U.ultra;
-          ctx.fillRect(ix, ry, iw, 1);
-
-          drawBadgePill(ctx, ix + 10, ry + (benchRowH - 20) / 2, r.num, {
-            surface: "paper",
-            active: false,
-          });
-
-          const vals = [r.target, r.role, r.size, r.vsLinux, r.latency, r.proof];
-          ctx.font = `500 11px ${UI_FONT}`;
-          ctx.textBaseline = "middle";
-          vals.forEach((txt, ci) => {
-            const c = cols[ci + 1];
-            ctx.save();
-            ctx.beginPath();
-            ctx.rect(ix + c.x, ry, Math.max(0, c.w - 6), benchRowH);
-            ctx.clip();
-            ctx.fillStyle = r.key ? U.ultra : U.navy;
-            if (ci === 2) ctx.font = `500 11px ${CODE_FONT}`;
-            else ctx.font = `${ci === 0 ? 500 : 400} 11px ${UI_FONT}`;
-            ctx.fillText(txt, ix + c.x, ry + benchRowH / 2);
-            ctx.restore();
-          });
-          if (clickable) {
-            api.region({ x: ix, y: ry, w: iw, h: benchRowH, onTap: () => { app.langTab = r.key; } });
-          }
-          ry += benchRowH;
-        }
-      } else {
-        let ry = y;
-        for (const r of BENCH_ROWS) {
-          const clickable = Boolean(r.key);
-          const selected = clickable && app.langTab === r.key;
-          const hovered = clickable && ptr.x >= ix && ptr.x <= ix + iw && ptr.y >= ry && ptr.y <= ry + benchRowH;
-          if (selected) {
-            ctx.fillStyle = U.cyan;
-            ctx.fillRect(ix + 1, ry, iw - 2, benchRowH);
-          } else if (hovered) {
-            ctx.fillStyle = U.softBlue;
-            ctx.fillRect(ix + 1, ry, iw - 2, benchRowH);
-          }
-          if (ry > y) {
-            ctx.fillStyle = U.ultra;
-            ctx.fillRect(ix, ry, iw, 1);
-          }
-          const bw = drawBadgePill(ctx, ix + 10, ry + 8, r.num, { surface: "paper" });
-          ctx.textBaseline = "top";
-          ctx.font = `500 11.5px ${UI_FONT}`;
-          ctx.fillStyle = U.ultra;
-          ctx.fillText(r.target, ix + 16 + bw, ry + 11);
-          ctx.textAlign = "right";
-          ctx.font = `500 11px ${CODE_FONT}`;
-          ctx.fillText(r.size, ix + iw - 12, ry + 11);
-          ctx.textAlign = "left";
-          ctx.font = `400 10.5px ${UI_FONT}`;
-          ctx.fillStyle = U.navy;
-          ctx.fillText(`${r.vsLinux} · ${r.latency} · ${r.proof}`, ix + 10, ry + 35, iw - 20);
-          if (clickable) {
-            api.region({ x: ix, y: ry, w: iw, h: benchRowH, onTap: () => { app.langTab = r.key; } });
-          }
-          ry += benchRowH;
         }
       }
-      y += benchTableH + S.innerGap;
 
-      // Key Findings takeaway bar (flat soft-blue sheet, 3px ultramarine left bar)
-      drawPaperBoard(ctx, { x: ix, y, w: iw, h: benchTakeawayH }, U.ultra, U.softBlue);
-      ctx.fillStyle = U.ultra;
-      ctx.fillRect(ix, y, 4, benchTakeawayH);
-      ctx.fillStyle = U.ultra;
-      ctx.font = `500 11.5px ${UI_FONT}`;
-      ctx.textBaseline = "top";
-      drawTextWrap(ctx, BENCH_TAKEAWAY, ix + 14, y + 10, iw - 28, 18);
-      y += benchTakeawayH + S.innerGap + 6;
+      // --- HERO (clear above H1, no redundant eyebrow) ---
+      {
+        const b = B("heroCopy");
+        ctx.textBaseline = "top";
+        ctx.fillStyle = C.white;
+        ctx.font = `700 ${narrow ? 32 : 42}px ${FONT}`;
+        ctx.fillText("5 syscalls.", b.x, b.y + 4);
+        ctx.fillStyle = C.activeBg;
+        ctx.fillText("699 bytes.", b.x, b.y + (narrow ? 44 : 54));
 
-      // Backing inspectable source tabs + Obel Mono code block
-      const tl = layoutPills(ctx, langTabItems, ix, y, iw);
-      for (const p of tl.boxes) {
-        drawPill(ctx, api, p.x, p.y, p.w, p.h, p.item.label, {
-          active: app.langTab === p.item.k,
-          surface: "paper",
-          onTap: () => { app.langTab = p.item.k; },
+        ctx.fillStyle = C.white;
+        ctx.font = `400 13px ${FONT}`;
+        const descY = b.y + titleH + 16;
+        const dm = drawTextWrap(ctx, HERO_COPY, b.x, descY, b.w - 8, 22);
+
+        const pl = layoutButtons(ctx, heroLinks, b.x, descY + dm.height + 24, b.w, 32, 10);
+        for (const p of pl.boxes) {
+          drawButton(ctx, api, p.x, p.y, p.w, p.h, p.item.label, {
+            pill: true,
+            surface: "ground",
+            onTap: () => openLink(p.item.url, p.item.same),
+          });
+        }
+      }
+
+      // --- SCHEMATIC ---
+      drawSchematic(ctx, B("schematic"));
+
+      // --- FACTS STRIP (open hairline rules on ground, not 3 copy-paste boxes) ---
+      {
+        const b = B("facts");
+        ctx.fillStyle = C.ruleLight;
+        ctx.fillRect(b.x, b.y, b.w, 1);
+        ctx.fillRect(b.x, b.y + b.h - 1, b.w, 1);
+
+        const items = [
+          ["699 B / 707 B", "C and Zig Wasm kernels (2,553x smaller than Linux 7.3)"],
+          ["64 B / 54 B", "ARM64 and x86-64 gate leaves (262,328 native inputs)"],
+          ["121 / 121 pass", "116 kernel and gate tests + 5 runtime and MCP tests"],
+        ];
+        if (narrow) {
+          items.forEach(([val, desc], i) => {
+            const ry = b.y + 12 + i * 56;
+            if (i > 0) {
+              ctx.fillStyle = C.ruleLight;
+              ctx.fillRect(b.x, ry - 6, b.w, 1);
+            }
+            ctx.textBaseline = "top";
+            ctx.fillStyle = C.activeBg;
+            ctx.font = `700 16px ${FONT}`;
+            ctx.fillText(val, b.x, ry);
+            ctx.fillStyle = "rgba(255,255,255,0.85)";
+            ctx.font = `400 11px ${FONT}`;
+            ctx.fillText(desc, b.x, ry + 24, b.w);
+          });
+        } else {
+          const cw = b.w / 3;
+          items.forEach(([val, desc], i) => {
+            const cx = b.x + i * cw;
+            if (i > 0) {
+              ctx.fillStyle = C.ruleLight;
+              ctx.fillRect(cx, b.y + 14, 1, b.h - 28);
+            }
+            const px = cx + (i === 0 ? 0 : 20);
+            ctx.textBaseline = "top";
+            ctx.fillStyle = C.activeBg;
+            ctx.font = `700 18px ${FONT}`;
+            ctx.fillText(val, px, b.y + 16);
+            ctx.fillStyle = "rgba(255,255,255,0.85)";
+            ctx.font = `400 10.5px ${FONT}`;
+            ctx.fillText(desc, px, b.y + 44, cw - 28);
+          });
+        }
+      }
+
+      // --- SECTION 1: TEST THE TAINT LATCH (lead with the live product) ---
+      {
+        const b = B("probes");
+        const ix = b.x + S.pad;
+        const iw = b.w - S.pad * 2;
+        drawPaper(ctx, b, app.tainted ? C.red : C.white, C.paper);
+
+        let y = b.y + S.pad;
+        ctx.textBaseline = "top";
+        ctx.fillStyle = C.ground;
+        ctx.font = `700 14px ${FONT}`;
+        ctx.fillText("Test the taint latch", ix, y + 2);
+
+        const statusTxt = app.tainted ? "State: tainted (-EPERM)" : "State: clean";
+        ctx.fillStyle = app.tainted ? C.red : C.navy;
+        ctx.font = `500 11.5px ${FONT}`;
+        if (narrow) {
+          ctx.fillText(statusTxt, ix, y + 26);
+          if (app.tainted) {
+            drawButton(ctx, api, ix + iw - 104, y + 18, 104, 28, "New isolate", {
+              danger: true,
+              pill: true,
+              onTap: () => rebootIsolate(),
+            });
+          }
+        } else {
+          ctx.textAlign = "right";
+          ctx.fillText(statusTxt, ix + iw - (app.tainted ? 118 : 0), y + 4);
+          ctx.textAlign = "left";
+          if (app.tainted) {
+            drawButton(ctx, api, ix + iw - 106, y - 4, 106, 28, "New isolate", {
+              danger: true,
+              pill: true,
+              onTap: () => rebootIsolate(),
+            });
+          }
+        }
+        y += probeHeadH + S.innerGap;
+
+        const btns = [
+          ["copy", "Copy hello.txt to /mnt/out", false],
+          ["shadow", "Read /etc/shadow", true],
+          ["exfil", "Read secret, write /mnt/net", true],
+        ];
+        if (stackProbes) {
+          btns.forEach(([k, label, isDanger], i) => {
+            drawButton(ctx, api, ix, y + i * 46, iw, 36, label, {
+              active: app.probe === k,
+              danger: isDanger && (app.probe === k || (k === "exfil" && app.tainted)),
+              surface: "paper",
+              onTap: () => runProbe(k),
+            });
+          });
+        } else {
+          const bw = (iw - 20) / 3;
+          btns.forEach(([k, label, isDanger], i) => {
+            drawButton(ctx, api, ix + i * (bw + 10), y, bw, 36, label, {
+              active: app.probe === k,
+              danger: isDanger && (app.probe === k || (k === "exfil" && app.tainted)),
+              surface: "paper",
+              onTap: () => runProbe(k),
+            });
+          });
+        }
+        y += probeBtnRowH + S.innerGap;
+
+        const tb = { x: ix, y, w: iw, h: traceBoxH };
+        const traceBlocked = app.tainted || app.lastBlocked;
+        ctx.fillStyle = traceBlocked ? C.softRed : C.softBlue;
+        ctx.fillRect(tb.x, tb.y, tb.w, tb.h);
+
+        ctx.font = `500 11.5px ${FONT}`;
+        ctx.fillStyle = traceBlocked ? C.red : C.activeInk;
+        ctx.textBaseline = "top";
+        let ty = tb.y + 14;
+        for (const line of app.trace) {
+          const lm = drawTextWrap(ctx, line, tb.x + 16, ty, tb.w - 32, 20);
+          ty += lm.height + 4;
+        }
+      }
+
+      // --- SECTION 2: FOUR TARGETS, SAME POLICY (BENCHMARK) ---
+      {
+        const b = B("arena");
+        const ix = b.x + S.pad;
+        const iw = b.w - S.pad * 2;
+        const ptr = api.state?.pointer || { x: -1, y: -1, down: false };
+        drawPaper(ctx, b, C.white, C.paper);
+
+        let y = b.y + S.pad;
+        ctx.textBaseline = "top";
+        ctx.fillStyle = C.ground;
+        ctx.font = `700 14px ${FONT}`;
+        ctx.fillText("Four targets, same policy", ix, y + 2);
+        y += 26 + S.innerGap;
+
+        ctx.fillStyle = C.navy;
+        ctx.font = `400 12px ${FONT}`;
+        const fm = drawTextWrap(ctx, BENCH_FRAMING, ix, y, iw, 19);
+        y += fm.height + S.innerGap;
+
+        // Flat horizontal-rule table (no nested box frame)
+        if (!compactTable) {
+          const cols = [
+            { label: "Target", x: 8, w: iw * 0.21 },
+            { label: "Role", x: iw * 0.22, w: iw * 0.22 },
+            { label: "Size", x: iw * 0.45, w: iw * 0.15 },
+            { label: "vs Linux", x: iw * 0.61, w: iw * 0.13 },
+            { label: "Latency", x: iw * 0.75, w: iw * 0.11 },
+            { label: "Checks", x: iw * 0.86, w: iw * 0.14 },
+          ];
+          ctx.fillStyle = C.softBlue;
+          ctx.fillRect(ix, y, iw, benchHeadH);
+          ctx.fillStyle = C.ground;
+          ctx.font = `700 10.5px ${FONT}`;
+          ctx.textBaseline = "middle";
+          for (const c of cols) ctx.fillText(c.label, ix + c.x, y + benchHeadH / 2);
+
+          let ry = y + benchHeadH;
+          for (const r of BENCH_ROWS) {
+            const clickable = Boolean(r.key);
+            const selected = clickable && app.langTab === r.key;
+            const hovered = clickable && ptr.x >= ix && ptr.x <= ix + iw && ptr.y >= ry && ptr.y <= ry + benchRowH;
+            if (selected) {
+              ctx.fillStyle = C.activeBg;
+              ctx.fillRect(ix, ry, iw, benchRowH);
+            } else if (hovered) {
+              ctx.fillStyle = C.softBlue;
+              ctx.fillRect(ix, ry, iw, benchRowH);
+            }
+            ctx.fillStyle = C.rulePaper;
+            ctx.fillRect(ix, ry, iw, 1);
+
+            const vals = [r.target, r.role, r.size, r.vsLinux, r.latency, r.proof];
+            ctx.textBaseline = "middle";
+            vals.forEach((txt, ci) => {
+              const c = cols[ci];
+              ctx.save();
+              ctx.beginPath();
+              ctx.rect(ix + c.x, ry, Math.max(0, c.w - 6), benchRowH);
+              ctx.clip();
+              ctx.fillStyle = r.key ? C.activeInk : C.navy;
+              ctx.font = `${ci === 0 || ci === 2 ? 700 : 400} 10.5px ${FONT}`;
+              ctx.fillText(txt, ix + c.x, ry + benchRowH / 2);
+              ctx.restore();
+            });
+            if (clickable) {
+              api.region({ x: ix, y: ry, w: iw, h: benchRowH, onTap: () => { app.langTab = r.key; } });
+            }
+            ry += benchRowH;
+          }
+          ctx.fillStyle = C.rulePaper;
+          ctx.fillRect(ix, ry, iw, 1);
+        } else {
+          let ry = y;
+          for (const r of BENCH_ROWS) {
+            const clickable = Boolean(r.key);
+            const selected = clickable && app.langTab === r.key;
+            const hovered = clickable && ptr.x >= ix && ptr.x <= ix + iw && ptr.y >= ry && ptr.y <= ry + benchRowH;
+            if (selected) {
+              ctx.fillStyle = C.activeBg;
+              ctx.fillRect(ix, ry, iw, benchRowH);
+            } else if (hovered) {
+              ctx.fillStyle = C.softBlue;
+              ctx.fillRect(ix, ry, iw, benchRowH);
+            }
+            ctx.fillStyle = C.rulePaper;
+            ctx.fillRect(ix, ry, iw, 1);
+            ctx.textBaseline = "top";
+            ctx.font = `700 11px ${FONT}`;
+            ctx.fillStyle = r.key ? C.activeInk : C.navy;
+            ctx.fillText(r.target, ix + 8, ry + 10);
+            ctx.textAlign = "right";
+            ctx.fillText(r.size, ix + iw - 8, ry + 10);
+            ctx.textAlign = "left";
+            ctx.font = `400 10px ${FONT}`;
+            ctx.fillStyle = C.navy;
+            ctx.fillText(`${r.vsLinux} | ${r.latency} | ${r.proof}`, ix + 8, ry + 32, iw - 16);
+            if (clickable) {
+              api.region({ x: ix, y: ry, w: iw, h: benchRowH, onTap: () => { app.langTab = r.key; } });
+            }
+            ry += benchRowH;
+          }
+          ctx.fillStyle = C.rulePaper;
+          ctx.fillRect(ix, ry, iw, 1);
+        }
+        y += benchTableH + S.innerGap;
+
+        // Plain prose finding (no nested box, no decorative left stripe)
+        ctx.fillStyle = C.activeInk;
+        ctx.font = `400 11.5px ${FONT}`;
+        ctx.textBaseline = "top";
+        drawTextWrap(ctx, BENCH_FINDING, ix, y, iw, 19);
+        y += benchFindingH + S.innerGap + 8;
+
+        const tl = layoutButtons(ctx, langTabItems, ix, y, iw);
+        for (const p of tl.boxes) {
+          drawButton(ctx, api, p.x, p.y, p.w, p.h, p.item.label, {
+            active: app.langTab === p.item.k,
+            surface: "paper",
+            onTap: () => { app.langTab = p.item.k; },
+          });
+        }
+        y += tl.height + S.innerGap;
+
+        ctx.fillStyle = C.navy;
+        ctx.font = `400 11.5px ${FONT}`;
+        const mm = drawTextWrap(ctx, LANGS[app.langTab].meta, ix, y, iw, 18);
+        y += mm.height + S.innerGap;
+
+        const cb = { x: ix, y, w: iw, h: langCodeH };
+        ctx.fillStyle = CODE_PAL.bg;
+        ctx.fillRect(cb.x, cb.y, cb.w, cb.h);
+        drawCode(ctx, langTokens[app.langTab], cb, {
+          font: `500 11.5px ${FONT}`,
+          lineH: S.codeLineH,
+          pad: S.codePad,
+          pal: CODE_PAL,
         });
       }
-      y += tl.height + S.innerGap;
 
-      ctx.fillStyle = U.navy;
-      ctx.font = `500 11.5px ${UI_FONT}`;
-      const mm = drawTextWrap(ctx, LANGS[app.langTab].meta, ix, y, iw, 18);
-      y += mm.height + S.innerGap;
+      // --- SECTION 3: ADD TO YOUR AGENT ---
+      {
+        const b = B("quickstart");
+        const ix = b.x + S.pad;
+        const iw = b.w - S.pad * 2;
+        drawPaper(ctx, b, C.white, C.paper);
 
-      const cb = { x: ix, y, w: iw, h: langCodeH };
-      drawPaperBoard(ctx, cb, U.ultra, CODE_PAL.bg);
-      drawCode(ctx, langTokens[app.langTab], cb, {
-        font: `500 11.5px ${CODE_FONT}`,
-        lineH: S.codeLineH,
-        pad: S.codePad,
-        pal: CODE_PAL,
-      });
-    }
+        let y = b.y + S.pad;
+        ctx.textBaseline = "top";
+        ctx.fillStyle = C.ground;
+        ctx.font = `700 14px ${FONT}`;
+        ctx.fillText("Add to your agent", ix, y + 2);
 
-    // --- FOOTER ---
-    {
-      const b = B("footer");
-      ctx.save();
-      ctx.fillStyle = U.white;
-      ctx.font = `500 11px ${UI_FONT}`;
-      setTrack(ctx, "0.14em");
-      ctx.textBaseline = "top";
-      drawTextWrap(
-        ctx,
-        "CAP-OS · 121/121 TESTS PASS · OBEL MONO · SPORE + GITHUB",
-        b.x,
-        b.y + 4,
-        b.w,
-        18
-      );
-      ctx.restore();
-    }
+        const copyTxt = t < app.copiedUntil ? "Copied" : "Copy snippet";
+        const cw = measureBtnW(ctx, copyTxt, 112);
+        drawButton(ctx, api, ix + iw - cw, y - 4, cw, 28, copyTxt, {
+          active: t < app.copiedUntil,
+          pill: true,
+          surface: "paper",
+          onTap: () => {
+            navigator.clipboard?.writeText(QUICKSTART[app.qsTab].code).catch(() => {});
+            app.copiedUntil = t + 1.5;
+          },
+        });
+        y += 26 + S.innerGap;
+
+        const tl = layoutButtons(ctx, qsTabItems, ix, y, iw);
+        for (const p of tl.boxes) {
+          drawButton(ctx, api, p.x, p.y, p.w, p.h, p.item.label, {
+            active: app.qsTab === p.item.k,
+            surface: "paper",
+            onTap: () => { app.qsTab = p.item.k; },
+          });
+        }
+        y += tl.height + S.innerGap;
+
+        ctx.fillStyle = C.navy;
+        ctx.font = `400 11.5px ${FONT}`;
+        const mm = drawTextWrap(ctx, QUICKSTART[app.qsTab].meta, ix, y, iw, 18);
+        y += mm.height + S.innerGap;
+
+        const cb = { x: ix, y, w: iw, h: qsCodeH };
+        ctx.fillStyle = CODE_PAL.bg;
+        ctx.fillRect(cb.x, cb.y, cb.w, cb.h);
+        drawCode(ctx, qsTokens[app.qsTab], cb, {
+          font: `500 11.5px ${FONT}`,
+          lineH: S.codeLineH,
+          pad: S.codePad,
+          pal: CODE_PAL,
+        });
+      }
+
+      // --- FOOTER ---
+      {
+        const b = B("footer");
+        ctx.fillStyle = "rgba(255, 255, 255, 0.78)";
+        ctx.font = `400 11px ${FONT}`;
+        ctx.textBaseline = "top";
+        drawTextWrap(ctx, "cap-os | Obel Mono (SIL OFL 1.1) | Spore + GitHub", b.x, b.y + 4, b.w, 18);
+      }
     } catch (err) {
       ctx.setTransform(st.dpr || 1, 0, 0, st.dpr || 1, 0, 0);
-      ctx.fillStyle = U.ultra; ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = U.white; ctx.font = "14px monospace"; ctx.textBaseline = "top";
+      ctx.fillStyle = C.ground; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = C.white; ctx.font = "14px monospace"; ctx.textBaseline = "top";
       ctx.fillText("render error: " + String(err?.message || err), 24, 24);
     }
   },
 });
+
 if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => cosmic.resize()).observe(canvas);
 
 if (document.fonts) {
@@ -1196,7 +1053,6 @@ window.__cosmic = {
     demo: app.demo,
     scrollY: app.scrollY,
     maxScroll: app.maxScroll,
-    fps: app.fps,
   }),
   probe: (k) => { runProbe(k); cosmic.wake("agent"); return window.__cosmic.state(); },
   rebootIsolate: () => { rebootIsolate(); cosmic.wake("agent"); return window.__cosmic.state(); },

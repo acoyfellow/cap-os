@@ -4,8 +4,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#243B6B" />
-  <title>cap-os — 699 B capability-native microkernel</title>
-  <meta name="description" content="699-byte capability-native microkernel. Once a secret is read, a sticky host latch flips and every /mnt/net read or write fails with -EPERM. No cap_reset()." />
+  <title>cap-os: 699 B capability microkernel</title>
+  <meta name="description" content="A 699-byte capability microkernel for AI agents. Once a process reads /mnt/secrets, a host latch trips and every /mnt/net read or write returns -EPERM. There is no cap_reset()." />
   <link rel="stylesheet" href="fonts/obel-mono.css" />
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -25,12 +25,12 @@
   <span aria-hidden="true" style="font-family:'Obel Mono';font-weight:500;position:absolute;opacity:0;pointer-events:none">.</span>
   <canvas id="cosmic" aria-label="cap-os interactive capability microkernel"></canvas>
   <main class="sr-only">
-    <h1>cap-os — 699 B capability-native microkernel</h1>
-    <p>699-byte capability-native microkernel. Once a secret is read, a sticky host latch flips and every /mnt/net read or write fails with -EPERM. No cap_reset().</p>
+    <h1>cap-os: 5 syscalls, 699 bytes</h1>
+    <p>cap-os is a 699-byte capability microkernel for AI agents. Once a process reads /mnt/secrets, a host latch trips and every /mnt/net read or write returns -EPERM for the life of the isolate. There is no cap_reset().</p>
     <p>121/121 tests pass. C 699 B gz, Zig 707 B gz, AArch64 64 B, x86-64 54 B vs Linux 7.3 1,784,360 B gz (2,553x smaller).</p>
     <a href="llms.txt">llms.txt</a> · <a href="SKILL.md">SKILL.md</a> · <a href="runtime/cap-os.mjs">cap-os.mjs</a>
     <div id="sr-status" role="status" aria-live="polite"></div>
   </main>
-  <script type="module" src="web/app.js?v=4"></script>
+  <script type="module" src="web/app.js?v=5"></script>
 </body>
 </html>
