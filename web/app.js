@@ -80,7 +80,7 @@ await box.fetch("https://api.github.com/zen"); // { ok: false, errno: -1 (-EPERM
     lang: "js",
     meta: "Paste into a coding agent to wire cap-os from llms.txt.",
     code: `// Paste into Claude Code, Cursor, Pi, or OpenCode:
-"Read https://spore.customer0.dev/apps/acoyfellow/cap-os/llms.txt and add
+"Read https://cap-os.customer0.dev/llms.txt and add
 cap-os as a taint-enforced MCP sandbox (or createCapSandbox wrapper) for
 any tools in this repo that touch .env or secrets."`,
   },

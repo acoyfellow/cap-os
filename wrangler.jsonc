@@ -1,0 +1,11 @@
+{
+  "name": "cap-os",
+  "account_id": "29db7c74093386544fed8046ef083a4b",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": ".",
+    "html_handling": "auto-trailing-slash"
+  },
+  "workers_dev": false,
+  "routes": [{ "pattern": "cap-os.customer0.dev", "custom_domain": true }]
+}
