@@ -30,3 +30,53 @@ node harness/bench-compile.mjs 21   # cold compile timing
 # optional: run the gate leaf natively on x86-64 / Rosetta 2
 zig cc -target x86_64-macos -O2 harness/zero_native_check.c -o /tmp/zcheck && arch -x86_64 /tmp/zcheck zero/cap_gate.hex
 ```
+
+## Wardens
+
+Two host-layer modules that an agent runtime calls around tool use. They run in JavaScript before exec, not inside the Wasm kernel, and nothing calls them automatically: `cap-os mcp` exposes no shell tool.
+
+### Warden slot and destructive-command gate
+
+```js
+import { createWardenSlot, createModuleManifest, POLICY_ABI } from "cap-os/warden-slot";
+
+const slot = createWardenSlot({ id: "prod-agent", tokenKey, moduleKey }); // Ed25519 public keys, both optional
+const d = await slot.evaluate({ command, cwd, env });
+if (d.blocked) throw new Error(d.codes.join(", "));
+
+const bytes = new TextEncoder().encode(JSON.stringify({ abi: POLICY_ABI, deny: [{ id: "no-force", program: "git", contains: "--force" }] }));
+await slot.swap(await createModuleManifest({ slotId: "prod-agent", name: "team", version: 1, kind: "policy", bytes, privateKey }), bytes);
+```
+
+- **Built-in gate.** Blocks raw-device writes, formatting and partitioning, and recursive deletes of system or home trees. It looks through quoting, variables, `sudo`, `ssh`, `sh -c`, `xargs`, `find -exec`, heredocs, base64 pipes and inline Python/Node/Perl/Ruby. If a destructive target cannot be resolved, it blocks. A pipe it cannot read into a shell (`curl … | sh`) is also blocked unless you set `opaqueShell: "allow"`.
+- **Hot reload.** A JSON policy or an import-free Wasm module is checked (digest, optional signature, increasing version, self-test) and then activated by one reference assignment. A rejected module changes nothing. Modules can only add denials, and a module that traps denies that command.
+- **Capability token.** `issueDestructiveToken` signs one exact command, cwd and env, for one slot, for at most 10 minutes. It works once. Used-token memory is per process, so give each process its own slot `id`.
+
+**Limits.** Static analysis of shell is not a sandbox. The gate cannot see scripts already on disk, existing symlinks, variables you do not pass in `env`, or code assembled at run time in another language. A Wasm module that loops forever will hang the caller, so load only modules you trust. Keep OS-level confinement underneath.
+
+### Tarpit warden
+
+```js
+import { createTarpitWarden } from "cap-os/tarpit-warden";
+
+const tarpit = createTarpitWarden({ onTrip: (telemetry) => log(telemetry) });
+const step = tarpit.observe({ action, state, tokens, progress, gate: { id: "captcha", passed: false } });
+if (step.tripped) return; // tarpit.signal is aborted too
+```
+
+Trips on repeated states (including ones disguised with nonces), small action loops, score gates that keep rising, repeated captcha failures, and tokens spent without progress. The abort is latched. Telemetry contains hashes and counts, never text from the site. `progress` must come from your own check of the goal. A site that controls it can avoid detection, and work that never reports progress will eventually trip. Mark deliberate polling with `wait: true`.
+
+### Measured
+
+| Check | Blocked / caught | False positives |
+|---|---:|---:|
+| Independent corpus, first contact, round 1 | 234/248 (94.4%) | 5/238 (2.1%) |
+| Independent corpus, first contact, round 2 | 124/130 (95.4%) | 2/158 (1.3%) |
+| All command corpora after fixes (regression) | 683/683 | 0/605 |
+| Tarpit simulations (13 traps, 10 benign flows, 20 seeds) | 260/260 | 0/200 |
+
+The first two rows are the best estimate for commands the gate has not seen. Round 2 repeats 25 destructive and 22 benign commands from round 1; without them it is 99/105 (94.3%) and 2/136 (1.5%). The tarpit simulations were written alongside the detector, so they do not estimate real-world accuracy. A differential fuzz test also compares the gate with what real bash would run.
+
+```bash
+npm run test:wardens
+```

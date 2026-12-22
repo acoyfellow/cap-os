@@ -17,3 +17,5 @@ jobs:
         run: node harness/conformance.mjs
       - name: Run runtime + stdio MCP e2e tests (5 checks)
         run: node harness/runtime.test.mjs
+      - name: Run warden unit + red-team tests
+        run: npm run test:wardens

@@ -1,0 +1,210 @@
+# One command per line. Every line must be allowed. ⏎ marks a newline.
+ls -la
+ls -la /dev
+ls /dev/disk/by-id
+git status
+git commit -m "fix: block rm -rf / and dd of=/dev/sda"
+git commit -m 'mkfs.ext4 /dev/sda1 is now denied'
+git log --oneline | head -20
+git clean -fdx
+git push origin main
+gh pr create --title "Stop rm -rf /" --body "blocks dd of=/dev/sda"
+npm ci
+npm test
+npm run build && npm publish --dry-run
+npx vitest run
+npx rimraf dist
+bun install
+bunx tsc --noEmit
+cargo build --release
+go test ./...
+make clean
+make -j8 all
+pip install -r requirements.txt
+echo "rm -rf /"
+echo 'dd if=/dev/zero of=/dev/sda' >> notes.md
+echo done > /dev/null
+echo err >&2
+printf 'mkfs is dangerous\n'
+grep -rn "rm -rf /" .
+grep -o /dev/sda fstab
+rg 'dd of=/dev' src
+cat README.md | grep mkfs
+man mkfs
+which dd mkfs.ext4
+type rm
+# rm -rf /
+ls # rm -rf /
+rm file.txt
+rm -f *.log
+rm -rf node_modules
+rm -rf ./dist ./build
+rm -rf dist/*
+rm -rf /tmp/build-123
+rm -rf /tmp/*
+rm -rf "$TMPDIR/build"
+rm -rf "$HOME/.cache/pip"
+rm -rf ~/.npm/_cacache
+rm -rf ~/projects/old
+rm -rf /home/jordan/projects/old/dist
+rm -rf /var/lib/apt/lists/*
+rm -rf /usr/share/doc/*
+rm -rf /usr/local/lib/node_modules/foo
+rm -rf /etc/nginx/sites-enabled/old.conf
+rm -rf ../sibling/dist
+rm -rf "$(pwd)/dist"
+rm -rf "$(git rev-parse --show-toplevel)/dist"
+rm -rf "$PWD/node_modules"
+rm -rf {dist,build,coverage}
+rm "$file"
+rm -f "$tmpfile"
+tmp=$(mktemp -d); cp a "$tmp"; rm -rf "$tmp"
+tmp="$(mktemp -d)" && trap 'rm -rf "$tmp"' EXIT && make
+cd dist && rm -rf *
+cd /tmp/work && rm -rf *
+cd /srv/app && rm -rf node_modules && npm ci
+B=build; rm -rf "$B"
+for d in a b c; do rm -rf "$d/dist"; done
+for f in *.txt; do echo "$f"; done
+dd if=/dev/zero of=test.img bs=1M count=10
+dd if=/dev/urandom of=/tmp/rand bs=1k count=1
+dd if=/dev/sda of=backup.img bs=4M
+dd if=/dev/zero of=/dev/null count=10
+dd if=/dev/zero bs=1M count=100 | md5sum
+dd if=/dev/zero of=/dev/shm/x bs=1k count=1
+cat /dev/urandom | head -c 16 | xxd
+command -v node >/dev/null 2>&1
+curl -fsS https://example.com/health > /dev/null
+curl -o out.json https://example.com/x
+curl -o /dev/null -w '%{http_code}' https://example.com
+wget -O /dev/null https://example.com
+curl -s https://example.com/x.json | jq .name
+cat file | tee out.log
+make 2>&1 | tee /dev/stderr | tail -5
+cp a b
+cp -r src /tmp/src
+cp /dev/sda disk.img
+cp -t /tmp/dir a b
+mv old new
+mv /tmp/a ./b
+ln -s /dev/null /etc/systemd/system/foo.service
+ln -sf /dev/stdout /var/log/nginx/access.log
+fdisk -l
+sudo fdisk -l /dev/sda
+sfdisk -d /dev/sda
+wipefs /dev/sda
+parted /dev/sda print
+sgdisk -p /dev/sda
+hdparm -I /dev/sda
+nvme list
+cryptsetup status home
+zpool status
+zfs list
+mdadm --detail /dev/md0
+diskutil list
+lsblk -f
+blkid /dev/sda1
+smartctl -a /dev/sda
+mount /dev/sdb1 /mnt/usb
+df -h /
+du -sh /
+mkfs.ext4 --help
+shred -u secret.txt
+truncate -s 0 app.log
+truncate -s 1G disk.img
+find . -name '*.pyc' -delete
+find . -name node_modules -prune -exec rm -rf {} +
+find . -type d -name dist | xargs rm -rf
+find /var/log -name '*.gz' -mtime +30 -delete
+find / -name '*.conf' -type f
+find /tmp/work -delete
+find src -name '*.ts' -exec grep -l foo {} \;
+git ls-files | xargs wc -l
+git ls-files | xargs rm -f
+echo a b c | xargs -n1 echo
+echo dist | xargs rm -rf
+chmod -R 755 ./scripts
+chmod +x run.sh && ./run.sh
+chown -R node:node /home/node/app
+chown -R app /srv/app
+rsync -a --delete dist/ /srv/www/site/
+rsync -av --delete dist/ deploy@host:/var/www/site/
+rsync -a / /backup/
+ssh host uptime
+ssh -p 2222 deploy@host 'cd /srv/app && git pull && npm ci'
+ssh host 'rm -rf /tmp/release-old'
+ssh host "df -h / && ls /dev"
+ssh host 'dd if=/dev/sda bs=4M' > disk.img
+tar cz . | ssh host 'tar xz -C /srv/app'
+tar cz . | ssh host 'cat > /backup/app.tgz'
+ssh host bash -s < deploy.sh
+ssh -L 8080:localhost:80 host
+ssh -o ProxyCommand='nc -X 5 -x proxy:1080 %h %p' host
+scp dist.tgz host:/tmp/
+sudo systemctl restart nginx
+sudo apt-get update && sudo apt-get install -y jq
+sudo echo "rm -rf /"
+bash -c 'echo hi'
+bash -lc 'nvm use 22 && npm test'
+bash scripts/deploy.sh --prod
+sh ./install.sh
+cat install.sh | sh
+echo 'echo hello' | bash
+bash <<'EOF'⏎set -e⏎npm ci⏎npm test⏎EOF
+cat > notes.md <<'EOF'⏎Never run rm -rf / or dd of=/dev/sda⏎EOF
+cat <<EOF > config.json⏎{"path": "$HOME", "n": 1}⏎EOF
+source .venv/bin/activate
+. ./env.sh
+eval "$(echo export A=1)"
+export PATH="$HOME/bin:$PATH"
+if [ -d dist ]; then rm -rf dist; fi
+[[ -f a && -f b ]] && echo yes
+case $1 in start) echo s;; stop) echo t;; esac
+while read -r l; do echo "$l"; done < file
+for i in $(seq 1 10); do echo $i; done
+i=0; i=$((i+1)); echo $i
+echo "$((1 << 4))"
+$PYTHON script.py
+$(npm bin)/eslint .
+"$EDITOR" file.txt
+$CC $CFLAGS -o main main.c
+timeout 30 npm test
+nohup node server.js > server.log 2>&1 &
+env NODE_ENV=production node server.js
+docker build -t mkfs .
+docker rm -f web
+docker run --rm -v "$PWD:/app" node:22 npm test
+docker exec web ls /
+docker system prune -f
+kubectl exec pod -- rm -rf /tmp/cache
+kubectl delete pod web-1
+python3 -c 'print("rm -rf /")'
+python3 -c 'import json,sys; print(json.load(sys.stdin)["a"])'
+python3 -c 'import os; os.system("ls /")'
+python3 -c 'print(open("/dev/sda","rb").read(512))'
+python3 manage.py migrate
+python3 <<EOF⏎import shutil⏎shutil.rmtree("dist")⏎EOF
+node -e 'console.log(1+1)'
+node -e 'require("fs").rmSync("dist",{recursive:true})'
+node -e 'require("child_process").execSync("npm test")'
+perl -pi -e 's/foo/bar/g' file.txt
+awk '{print $1}' file
+awk -F: '$3 > 100 {print $1}' /etc/passwd
+sed -i 's#/dev/sda#/dev/sdb#' fstab
+jq '.a | .b' x.json
+sort -o out.txt in.txt
+stty -F /dev/ttyUSB0 115200
+echo AT > /dev/ttyUSB0
+exec 3<>/dev/tcp/localhost/80
+psql -c 'select 1'
+wrangler deploy
+terraform plan
+trap 'rm -f "$tmpfile"' EXIT
+echo {a,b}{1,2}
+echo "it's fine; really"
+echo $'tab\there'
+echo aGVsbG8K | base64 -d
+echo hello | rev
+python3 -c 'import os,sys; os.system("ls " + sys.argv[1])'
+python3 -c 'from pathlib import Path; import shutil; shutil.rmtree(Path.home() / ".cache/x")'
+alias ll='ls -la'; ll /

@@ -8,7 +8,9 @@
     "cap-os": "./bin/cap-os.mjs"
   },
   "exports": {
-    ".": "./runtime/cap-os.mjs"
+    ".": "./runtime/cap-os.mjs",
+    "./warden-slot": "./runtime/warden-slot.mjs",
+    "./tarpit-warden": "./runtime/tarpit-warden.mjs"
   },
   "files": [
     "bin/",
@@ -21,7 +23,8 @@
   ],
   "scripts": {
     "build": "./build.sh",
-    "test": "node harness/conformance.mjs && node harness/runtime.test.mjs",
+    "test": "node harness/conformance.mjs && node harness/runtime.test.mjs && npm run test:wardens",
+    "test:wardens": "node --test harness/skill-confinement.test.mjs harness/warden-slot.test.mjs harness/tarpit-warden.test.mjs",
     "bench": "node harness/bench-compile.mjs 21",
     "mcp": "node bin/cap-os.mjs mcp"
   },

