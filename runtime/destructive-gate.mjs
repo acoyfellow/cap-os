@@ -365,7 +365,7 @@ class Analyzer {
     this.vars = new Map(Object.entries(env).map(([k, v]) => [k, [String(v)]]));
     if (!this.vars.has('HOME')) this.vars.set('HOME', ['/home/user']);
     if (!this.vars.has('PWD') && cwd) this.vars.set('PWD', [cwd]);
-    this.files = new Map(); this.procs = []; this.findings = new Map(); this.programs = new Set();
+    this.files = new Map(); this.procs = []; this.findings = new Map(); this.programs = new Set(); this.commands = [];
     this.depth = 0; this.work = 0; this.ifs = null; this.walk = false; this.funcs = new Set(); this.aliases = new Map();
   }
   hit(code, reason) { if (!this.findings.has(code)) this.findings.set(code, reason); }
@@ -499,6 +499,7 @@ class Analyzer {
       return lit(r.parts && r.body !== undefined && !r.parts.every((p) => p.t === 'lit') ? this.expand(r.parts, false)[0] : r.body ?? '');
     }
     const targets = this.expand(r.parts, false);
+    if (r.op !== '<<<') this.commands.push({ name: r.op.startsWith('<') ? '<' : '>', args: targets, stdin: '' });
     if (r.op === '<<<') return lit(targets.join('\n'));
     if (r.op === '<' || r.op === '<&') return this.fileInput(targets[0] ?? '');
     for (const t of targets) {
@@ -528,6 +529,7 @@ class Analyzer {
     this.tick();
     argv = [argv[0], ...argv.slice(1).map((a) => a.replace(/^\uFFFC+(?=-|[io]f=)/, ''))];
     let name = progName(argv[0]);
+    this.commands.push({ name, args: argv.slice(1), stdin: stdin.k === 'lit' ? stdin.text : '', stdinKind: stdin.k });
     if (UNRESOLVED.test(name)) {
       const args = argv.slice(1);
       if (argv.every((a) => wholeUnresolved(a) || a === '')) this.hit('UNRESOLVED_COMMAND', 'Runs a command that cannot be determined before execution.');
@@ -922,7 +924,7 @@ function printf([fmt = '', ...args]) {
  */
 export function inspectCommand(input, options = {}) {
   const req = typeof input === 'string' ? { command: input } : input ?? {};
-  const fail = (code, reason) => ({ blocked: true, codes: [code], findings: [{ code, reason }], programs: [] });
+  const fail = (code, reason) => ({ blocked: true, codes: [code], findings: [{ code, reason }], programs: [], commands: [] });
   const hasArgv = Array.isArray(req.argv);
   if (hasArgv === (typeof req.command === 'string')) return fail('INVALID_REQUEST', 'Provide exactly one of command (string) or argv (array).');
   if (hasArgv && (!req.argv.length || !req.argv.every((a) => typeof a === 'string'))) return fail('INVALID_REQUEST', 'argv must be a non-empty array of strings.');
@@ -937,12 +939,12 @@ export function inspectCommand(input, options = {}) {
     if (hasArgv) a.exec(req.argv, NONE);
     else {
       a.script(req.command); // first pass learns variables, second sees uses that precede assignments
-      a.findings.clear();
+      a.findings.clear(); a.commands.length = 0;
       a.script(req.command);
     }
   } catch (e) {
     a.hit(e instanceof GateError ? e.code : 'GATE_FAULT', e instanceof GateError ? e.message : 'The gate failed while checking this command.');
   }
   const findings = [...a.findings].map(([code, reason]) => ({ code, reason }));
-  return { blocked: findings.length > 0, codes: findings.map((f) => f.code), findings, programs: [...a.programs] };
+  return { blocked: findings.length > 0, codes: findings.map((f) => f.code), findings, programs: [...a.programs], commands: a.commands };
 }

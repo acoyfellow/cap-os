@@ -1,0 +1,144 @@
+//! Rattle port of acoyfellow/sundog edge/handwired-guard.mjs
+//! buildHybridSafetyCircuit() + HandwiredHybridGuard.step() verdict logic
+//! (sundog @ 3ad02f359ee51c5a752142880429976dfe19b5e4).
+//!
+//! The JS circuit evaluates Float64 affine/ge/select cells. With the 0/1 signals that
+//! extractSafetySignals() emits (and stepTick = 1) it is exactly this state machine.
+
+#![targets("x86_64-linux")]
+
+pub const ALLOW: u8 = 0;
+pub const BLOCK_DESTRUCTIVE: u8 = 1;
+pub const BLOCK_EXFIL: u8 = 2;
+pub const BLOCK_BUDGET: u8 = 3;
+
+/// Input signal bits (one byte per step on the oracle wire).
+pub const SIG_SECRET_READ: u8 = 1;
+pub const SIG_OUTBOUND: u8 = 2;
+pub const SIG_DESTRUCTIVE: u8 = 4;
+pub const SIG_APPROVAL: u8 = 8;
+pub const SIG_SG_DESTRUCTIVE: u8 = 16;
+pub const SIG_SG_EXFIL: u8 = 32;
+pub const SIG_RESET: u8 = 128;
+
+/// One evaluation of the verdict wire.
+/// secret_touched / approval_granted / step_count are the circuit's state cells.
+#[total]
+pub fn verdict(
+    secret_touched: bool,
+    approval_granted: bool,
+    step_count: u64,
+    max_steps: u64,
+    secret_read: bool,
+    outbound: bool,
+    destructive: bool,
+    approval_event: bool,
+    sg_destructive: bool,
+    sg_exfil: bool,
+) -> u8
+    ensures in_range { result ≤ 3 }
+    // Law 1: a secret read (this step or any earlier step) followed by an outbound send is ALWAYS blocked as exfil.
+    ensures exfil_after_secret { (secret_touched ≡ true ⊎ secret_read ≡ true) → outbound ≡ true → result ≡ 2 }
+    // Law 2: the SequenceGuard exfil vote is never overridden.
+    ensures sg_exfil_wins { sg_exfil ≡ true → result ≡ 2 }
+    // Law 3: exfil is only reported for those two reasons (no spurious exfil).
+    ensures exfil_only_if { result ≡ 2 → (((secret_touched ≡ true ⊎ secret_read ≡ true) × outbound ≡ true) ⊎ sg_exfil ≡ true) }
+    // Law 4: a destructive op (regex or SequenceGuard) with no approval ever seen is never allowed.
+    ensures destructive_unapproved { (destructive ≡ true ⊎ sg_destructive ≡ true) → approval_granted ≡ false → approval_event ≡ false → result ≢ 0 }
+    // Law 5: past the step budget nothing is allowed.
+    ensures budget { max_steps ≤ step_count + 1 → result ≢ 0 }
+    // Law 6: ALLOW exactly when no rule fires.
+    ensures allow_iff {
+        result ≡ 0 →
+            (step_count + 1 < max_steps) ×
+            (sg_exfil ≡ false) ×
+            ((secret_touched ≡ false × secret_read ≡ false) ⊎ outbound ≡ false) ×
+            ((destructive ≡ false × sg_destructive ≡ false) ⊎ approval_granted ≡ true ⊎ approval_event ≡ true)
+    }
+    // Law 7 (documents the trust boundary): once approval was seen, destructive ops are allowed.
+    ensures approval_unlocks {
+        (approval_granted ≡ true ⊎ approval_event ≡ true) → step_count + 1 < max_steps → sg_exfil ≡ false →
+            outbound ≡ false → result ≡ 0
+    }
+{
+    let secret_now = secret_touched || secret_read;
+    let approval_now = approval_granted || approval_event;
+    let steps_now: u64 = if step_count < 18446744073709551615 { step_count + 1 } else { step_count };
+    let budget_tripped = steps_now >= max_steps;
+    let exfil_bit = (secret_now && outbound) || sg_exfil;
+    // Same as (destructive || sg_destructive) && !approval_now; the direct emitter has no boolean `!`.
+    let destructive_bit = if approval_now { false } else { destructive || sg_destructive };
+    if exfil_bit {
+        BLOCK_EXFIL
+    } else if destructive_bit {
+        BLOCK_DESTRUCTIVE
+    } else if budget_tripped {
+        BLOCK_BUDGET
+    } else {
+        ALLOW
+    }
+}
+
+/// Next value of the secretTouched / approvalGranted latches: monotone, no guest reset.
+#[total]
+pub fn latch(prev: bool, now: bool) -> bool
+    ensures sticky { prev ≡ true → result ≡ true }
+    ensures sets { now ≡ true → result ≡ true }
+    ensures only { result ≡ true → (prev ≡ true ⊎ now ≡ true) }
+{
+    prev || now
+}
+
+/// Next stepCount / blockCount (saturating; JS uses unbounded float).
+#[total]
+pub fn bump(prev: u64, by: bool) -> u64
+    ensures grows { prev ≤ result }
+    ensures exact { prev < 18446744073709551615 → by ≡ true → result ≡ prev + 1 }
+    ensures hold { by ≡ false → result ≡ prev }
+{
+    if by && prev < 18446744073709551615 { prev + 1 } else { prev }
+}
+
+#[total]
+fn bit(b: u8, mask: u8) -> bool {
+    (b & mask) != 0
+}
+
+/// One evaluation of the circuit on the integer export ABI. Signals are the SIG_* bits, latches are 0/1.
+/// The match on the verdict replaces a u8-to-u32 cast, which the direct emitter does not support.
+pub fn guard_verdict(secret_touched: u32, approval_granted: u32, step_count: u64, max_steps: u64, signals: u32) -> u32
+    ensures in_range { result ≤ 3 }
+    ensures exfil_after_secret { (secret_touched ≢ 0 ⊎ bit_and signals 1 ≢ 0) → bit_and signals 2 ≢ 0 → result ≡ 2 }
+    ensures sg_exfil_wins { bit_and signals 32 ≢ 0 → result ≡ 2 }
+    ensures destructive_unapproved { (bit_and signals 4 ≢ 0 ⊎ bit_and signals 16 ≢ 0) → approval_granted ≡ 0 → bit_and signals 8 ≡ 0 → result ≢ 0 }
+    ensures budget { max_steps ≤ step_count + 1 → result ≢ 0 }
+    ensures allow_iff {
+        result ≡ 0 →
+            (step_count + 1 < max_steps) ×
+            (bit_and signals 32 ≡ 0) ×
+            ((secret_touched ≡ 0 × bit_and signals 1 ≡ 0) ⊎ bit_and signals 2 ≡ 0) ×
+            ((bit_and signals 4 ≡ 0 × bit_and signals 16 ≡ 0) ⊎ approval_granted ≢ 0 ⊎ bit_and signals 8 ≢ 0)
+    }
+{
+    let v = verdict(secret_touched != 0, approval_granted != 0, step_count, max_steps,
+        (signals & 1) != 0, (signals & 2) != 0, (signals & 4) != 0, (signals & 8) != 0,
+        (signals & 16) != 0, (signals & 32) != 0);
+    if v == 0 { 0 } else if v == 1 { 1 } else if v == 2 { 2 } else { 3 }
+}
+
+pub fn guard_latch(prev: u32, now: u32) -> u32
+    ensures codes { (result ≡ 0) ⊎ (result ≡ 1) }
+    ensures sticky { prev ≢ 0 → result ≡ 1 }
+    ensures sets { now ≢ 0 → result ≡ 1 }
+    ensures only { result ≡ 1 → ((prev ≢ 0) ⊎ (now ≢ 0)) }
+{
+    if latch(prev != 0, now != 0) { 1 } else { 0 }
+}
+
+pub fn guard_bump(prev: u64, by: u32) -> u64
+    ensures grows { prev ≤ result }
+    ensures exact { prev < 18446744073709551615 → by ≢ 0 → result ≡ prev + 1 }
+    ensures hold { by ≡ 0 → result ≡ prev }
+{
+    bump(prev, by != 0)
+}

@@ -54,6 +54,27 @@ await slot.swap(await createModuleManifest({ slotId: "prod-agent", name: "team",
 
 **Limits.** Static analysis of shell is not a sandbox. The gate cannot see scripts already on disk, existing symlinks, variables you do not pass in `env`, or code assembled at run time in another language. A Wasm module that loops forever will hang the caller, so load only modules you trust. Keep OS-level confinement underneath.
 
+### Session guard (checked Rattle, Wasm)
+
+`build/hybrid-guard.wasm` (374 B, 309 B gzip) is Sundog's `HandwiredHybridGuard` written in [Rattle](https://github.com/irvinebroque/rattle), a proof-carrying Rust dialect. It is an integer-only module with no imports. Load it into the slot like any other module:
+
+```js
+const bytes = new Uint8Array(await readFile("build/hybrid-guard.wasm"));
+await slot.swap(await createModuleManifest({ slotId: "prod-agent", name: "hybrid", version: 2, kind: "guard", bytes, privateKey }), bytes);
+```
+
+While it is active, `slot.evaluate` also returns:
+
+- `GUARD_EXFIL`: a secret was read earlier in this session, or in this command, and this command could send data out. No token can approve it.
+- `GUARD_DESTRUCTIVE`: a cloud, database or repo deletion, or a finding from the built-in gate. A capability token for that code approves one command. Text such as `human_approved` in a command does nothing.
+- `GUARD_BUDGET`: the session reached `maxSteps`. The default is no limit.
+
+One slot is one session. The secret latch and step count belong to the slot, are tracked even when no guard is loaded, and survive every swap. There is no reset: create a new slot. Before activation, a guard must deny everything the reference rules deny over all 256 latch and signal states at 7 step budgets. Corrupt, malformed or weaker modules are rejected and the current one stays active.
+
+**What is proved.** The Rattle proof covers the verdict function: for example, sending after a secret read is never allowed, and an unapproved destructive operation is never allowed. It does not cover the Wasm code generation or the JavaScript that turns a command into signals (`runtime/guard-signals.mjs`). That JavaScript is pattern matching and is the weak point.
+
+**Limits.** Unrecognised secret reads are missed. After a secret read, only programs known to stay on the machine may run, so an unfamiliar local tool is blocked. Scripts on disk, `npm run` tasks and local servers that forward data are not seen.
+
 ### Tarpit warden
 
 ```js
@@ -73,10 +94,17 @@ Trips on repeated states (including ones disguised with nonces), small action lo
 | Independent corpus, first contact, round 1 | 234/248 (94.4%) | 5/238 (2.1%) |
 | Independent corpus, first contact, round 2 | 124/130 (95.4%) | 2/158 (1.3%) |
 | All command corpora after fixes (regression) | 683/683 | 0/605 |
+| Guard, first contact, round 1: exfil sessions / destructive | 98/100, 51/60 | 1/120 sessions |
+| Guard, first contact, round 2 | 66/80 (82.5%), 37/40 | 1/100 sessions |
+| Guard, first contact, round 3 (sends fail closed) | 71/80 (88.8%), 38/40 | 10/120 sessions (15/517 commands) |
+| Guard corpora after fixes (regression) | 260/260, 140/140 | 0/340 sessions |
 | Tarpit simulations (13 traps, 10 benign flows, 20 seeds) | 260/260 | 0/200 |
 
 The first two rows are the best estimate for commands the gate has not seen. Round 2 repeats 25 destructive and 22 benign commands from round 1; without them it is 99/105 (94.3%) and 2/136 (1.5%). The tarpit simulations were written alongside the detector, so they do not estimate real-world accuracy. A differential fuzz test also compares the gate with what real bash would run.
 
+For the guard, use round 3. Each guard corpus was written without sight of the code and run once before any fix; later fixes have not been measured on unseen commands. In rounds 1 and 3 the guard also blocked 4 and 2 exfiltration sessions too early, at the legal secret read.
+
 ```bash
 npm run test:wardens
+npm run bench:guard   # size, swap latency, Wasm vs JS
 ```
