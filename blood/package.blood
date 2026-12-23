@@ -1,0 +1,6 @@
+Package {
+    name: "cap_check"
+    version: "0.1.0"
+    entry: "cap_check.main"
+    ffi: Ffi { symbols: ["cap_abi_version", "cap_check_rights", "cap_check_path"] }
+}

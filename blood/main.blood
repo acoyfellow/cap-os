@@ -1,0 +1,87 @@
+namespace cap_check
+
+priv fn check_path(path: [u8]) -> i32 {
+    let n = path.len()
+    if n == 0 {
+        return -22
+    }
+    if n > 256 {
+        return -36
+    }
+    if path[0] != 47u8 {
+        return -13
+    }
+    let seg: u64 = 1
+    let i: u64 = 1
+    while i <= n {
+        let is_sep = if i == n { true } else { path[i] == 47u8 }
+        if is_sep {
+            let sl = i - seg
+            if sl == 0 {
+                return -13
+            }
+            if path[seg] == 46u8 {
+                if sl == 1 {
+                    return -13
+                }
+                if sl == 2 && path[seg + 1] == 46u8 {
+                    return -13
+                }
+            }
+            seg = i + 1
+        } else {
+            let b = path[i]
+            if b < 32u8 || b == 127u8 || b == 92u8 {
+                return -13
+            }
+        }
+        i = i + 1
+    }
+    0
+}
+
+priv fn is_net(path: [u8]) -> bool {
+    let n = path.len()
+    if n < 8 {
+        return false
+    }
+    if path[0] != 47u8 || path[1] != 109u8 || path[2] != 110u8 || path[3] != 116u8 {
+        return false
+    }
+    if path[4] != 47u8 || path[5] != 110u8 || path[6] != 101u8 || path[7] != 116u8 {
+        return false
+    }
+    n == 8 || path[8] == 47u8
+}
+
+@export("cap_abi_version")
+pub fn cap_abi_version() -> u32 {
+    2u32
+}
+
+@export("cap_check_path")
+pub fn cap_check_path(path: [u8]) -> i32 {
+    check_path(path)
+}
+
+@export("cap_check_rights")
+pub fn cap_check_rights(held: u32, needed: u32, tainted: u32, path: [u8]) -> i32 {
+    if needed == 0u32 || (needed & 3u32) != needed || (held & 3u32) != held {
+        return -22
+    }
+    let r = check_path(path)
+    if r < 0 {
+        return r
+    }
+    if (held & needed) != needed {
+        return -13
+    }
+    if tainted != 0u32 && is_net(path) {
+        return -1
+    }
+    0
+}
+
+pub fn main() -> i32 {
+    0
+}
