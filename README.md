@@ -108,3 +108,19 @@ For the guard, use round 3. Each guard corpus was written without sight of the c
 npm run test:wardens
 npm run bench:guard   # size, swap latency, Wasm vs JS
 ```
+
+## Bound-Key File Server (`/mnt/keyring`)
+
+A private key should never sit as readable bytes in agent memory or `process.env`. `runtime/keyring.mjs` exposes keys as callable Plan 9 nodes backed by non-extractable WebCrypto `Ed25519` (`extractable: false`):
+
+- `/mnt/keyring/private` — always returns `-EPERM`.
+- `/mnt/keyring/pub` — returns the 32-byte public key without tainting the isolate.
+- `/mnt/keyring/sign` — prefixes `cap-os/receipt/v1\0`, signs, and latches sticky host taint so `/mnt/net/*` returns `-EPERM`. One isolate can sign OR egress, never both.
+- `/mnt/keyring/mint` — prefixes `cap-os/mint/v1\0` and refuses any subject outside `ownerNamedTargets` (`TargetNotNamed`).
+- Every call appends to an in-memory SHA-256 hash-chained receipt log with zero key material.
+
+```bash
+npm run test:keyring
+```
+
+Live playable demo: [`bound-keyring` on Spore](https://spore.customer0.dev/apps/acoyfellow/bound-keyring/) · Essay: [Strong Entropy Cannot Save a Loose Key](https://coey.dev/bound-rooms).
