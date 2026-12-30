@@ -11,7 +11,8 @@
     ".": "./runtime/cap-os.mjs",
     "./warden-slot": "./runtime/warden-slot.mjs",
     "./tarpit-warden": "./runtime/tarpit-warden.mjs",
-    "./keyring": "./runtime/keyring.mjs"
+    "./keyring": "./runtime/keyring.mjs",
+    "./zero-ambient-loader": "./runtime/zero-ambient-loader.mjs"
   },
   "files": [
     "bin/",
@@ -24,12 +25,13 @@
   ],
   "scripts": {
     "build": "./build.sh",
-    "test": "node harness/conformance.mjs && node harness/runtime.test.mjs && npm run test:wardens && npm run test:keyring",
+    "test": "node harness/conformance.mjs && node harness/runtime.test.mjs && npm run test:wardens && npm run test:keyring && npm run test:trojan",
     "test:wardens": "node --test harness/skill-confinement.test.mjs harness/warden-slot.test.mjs harness/hybrid-guard.test.mjs harness/tarpit-warden.test.mjs",
     "bench": "node harness/bench-compile.mjs 21",
     "bench:guard": "node harness/bench-guard.mjs",
     "mcp": "node bin/cap-os.mjs mcp",
-    "test:keyring": "node --test harness/keyring.test.mjs"
+    "test:keyring": "node --test harness/keyring.test.mjs",
+    "test:trojan": "node --test harness/trojan-artifact.test.mjs"
   },
   "engines": {
     "node": ">=20"

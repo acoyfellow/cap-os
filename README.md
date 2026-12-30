@@ -124,3 +124,16 @@ npm run test:keyring
 ```
 
 Live playable demo: [`bound-keyring` on Spore](https://spore.customer0.dev/apps/acoyfellow/bound-keyring/) · Essay: [Strong Entropy Cannot Save a Loose Key](https://coey.dev/bound-rooms).
+
+## Zero-Ambient-Authority Loader & Day-One Trojan Test (`runtime/zero-ambient-loader.mjs`)
+
+Even with `/mnt/keyring` and reasoning-blind verifiers, a **Trojan Artifact** can pass 100% of unit tests and smuggle a hidden line into a production runtime that still has ambient `process.env` and global `fetch`.
+
+`runtime/zero-ambient-loader.mjs` removes ambient authority at the loader boundary:
+- `createBoundRoomBroker` splits execution into Worker (artifact), Verifier (zero prose, Ed25519 receipt), and Host Broker (owner-named targets).
+- `runInZeroAmbientRoom` shadows `process`, `fetch`, `globalThis`, `require`, and runtime globals to `undefined`.
+- `createLinearCapability` issues single-use, target-attenuated handles that throw `CapabilityExhausted` on replay.
+
+```bash
+node --test harness/trojan-artifact.test.mjs
+```
