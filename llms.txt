@@ -49,7 +49,8 @@ Exposed MCP tools:
 ## Quickstart 2: Embed in JS / Bun / Cloudflare Workers
 
 ```js
-import { createCapSandbox } from "cap-os"; // or ./runtime/cap-os.mjs
+// Not on npm — import locally, via GitHub (`github:acoyfellow/cap-os`), or Spore ESM URL above
+import { createCapSandbox } from "./runtime/cap-os.mjs";
 
 const box = await createCapSandbox({
   vfs: { "/notes.txt": "hello", "/.env": "TOKEN=sk-secret" }, // or root: "./" in Node/Bun

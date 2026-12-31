@@ -202,7 +202,7 @@ Usage:
       Print active sandbox policy and verify Wasm kernel load.
 
 Examples:
-  npx cap-os mcp --root . --secret ".env*" --net api.github.com
+  npx -y github:acoyfellow/cap-os mcp --root . --secret ".env*" --net api.github.com
   node ${PKG_ROOT}bin/cap-os.mjs mcp --root . --readonly
 `);
 }

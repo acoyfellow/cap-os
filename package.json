@@ -1,6 +1,7 @@
 {
   "name": "cap-os",
   "version": "0.2.0",
+  "private": true,
   "description": "Capability-native Plan 9 isolate microkernel, zero-dep taint-enforced sandbox runtime, and MCP server for AI agents.",
   "type": "module",
   "license": "MIT",

@@ -38,7 +38,8 @@ Two host-layer modules that an agent runtime calls around tool use. They run in 
 ### Warden slot and destructive-command gate
 
 ```js
-import { createWardenSlot, createModuleManifest, POLICY_ABI } from "cap-os/warden-slot";
+// Install from GitHub (not published on npm): npm install github:acoyfellow/cap-os
+import { createWardenSlot, createModuleManifest, POLICY_ABI } from "./runtime/warden-slot.mjs";
 
 const slot = createWardenSlot({ id: "prod-agent", tokenKey, moduleKey }); // Ed25519 public keys, both optional
 const d = await slot.evaluate({ command, cwd, env });
@@ -78,7 +79,7 @@ One slot is one session. The secret latch and step count belong to the slot, are
 ### Tarpit warden
 
 ```js
-import { createTarpitWarden } from "cap-os/tarpit-warden";
+import { createTarpitWarden } from "./runtime/tarpit-warden.mjs";
 
 const tarpit = createTarpitWarden({ onTrip: (telemetry) => log(telemetry) });
 const step = tarpit.observe({ action, state, tokens, progress, gate: { id: "captcha", passed: false } });
