@@ -126,15 +126,28 @@ npm run test:keyring
 
 Live playable demo: [`bound-keyring` on Spore](https://spore.customer0.dev/apps/acoyfellow/bound-keyring/) · Essay: [Strong Entropy Cannot Save a Loose Key](https://coey.dev/bound-rooms).
 
-## Zero-Ambient-Authority Loader & Day-One Trojan Test (`runtime/zero-ambient-loader.mjs`)
+## Zero-Ambient-Authority Loader & Cloudflare `env.LOADER` V8 Room (`runtime/cf-loader-room.mjs`, `runtime/zero-ambient-loader.mjs`)
 
 Even with `/mnt/keyring` and reasoning-blind verifiers, a **Trojan Artifact** can pass 100% of unit tests and smuggle a hidden line into a production runtime that still has ambient `process.env` and global `fetch`.
 
-`runtime/zero-ambient-loader.mjs` removes ambient authority at the loader boundary:
-- `createBoundRoomBroker` splits execution into Worker (artifact), Verifier (zero prose, Ed25519 receipt), and Host Broker (owner-named targets).
-- `runInZeroAmbientRoom` shadows `process`, `fetch`, `globalThis`, `require`, and runtime globals to `undefined`.
-- `createLinearCapability` issues single-use, target-attenuated handles that throw `CapabilityExhausted` on replay.
+`cap-os` provides two execution backends behind one broker API:
+
+1. **Real Cloudflare `env.LOADER` V8 Isolate (`runtime/cf-loader-room.mjs`, exported as `cap-os/cf-loader-room`)**:
+   - `runInCfLoaderRoom` loads untrusted code into a fresh Cloudflare Dynamic Worker V8 isolate with `globalOutbound: null`.
+   - V8 blocks all ambient `fetch()` egress, all `process.env` access, and dynamic code generation (`Function('return fetch')()` throws `EvalError`).
+   - Capabilities cross the isolate boundary only through a narrow Cloudflare `WorkerEntrypoint` RPC stub (`env.CAP_BROKER`) backed by `createCapBrokerRegistry`. Each room gets a single-use random token bound into `ctx.exports.CapBrokerEntrypoint({ props: { roomId, token } })` (invisible to guest code), enforces linear single-use capabilities (`CapabilityExhausted`), and revokes the room immediately in `finally`.
+   - `createBoundRoomBroker({ ownerNamedTargets, loader, capRegistry, makeCapBrokerStub })` automatically selects `cf-loader-v8-isolate` when `loader` is bound and reports `backend` in every result.
+
+2. **Offline Node/WebCrypto Fallback (`runtime/zero-ambient-loader.mjs`)**:
+   - `runInZeroAmbientRoom` shadows `process`, `fetch`, `globalThis`, `require`, and runtime globals to `undefined` for fast zero-dependency offline unit tests.
+   - `createLinearCapability` issues single-use, target-attenuated handles that throw `CapabilityExhausted` on replay.
+
+**Honest limits:**
+- `runInZeroAmbientRoom` (the Node fallback) is lexical shadowing, NOT a VM boundary — host escapes like `(() => {}).constructor('return fetch')()` work in Node. Use `runInCfLoaderRoom` (`env.LOADER` with `globalOutbound: null`) for real V8 isolation.
+- `env.LOADER` isolates still share the Cloudflare Worker CPU/wall-clock limits of the host worker, and any capability you explicitly hand via `env.CAP_BROKER` can still be abused within its granted target if the host handler does not validate its arguments.
+- `createCapBrokerRegistry` is in-memory per host isolate (one room lives only for the duration of a single `runInCfLoaderRoom` call and is revoked on return).
 
 ```bash
-node --test harness/trojan-artifact.test.mjs
+npm run test:trojan     # offline lexical fallback + Day-One Trojan comparison
+npm run test:cf-loader  # real workerd env.LOADER V8 isolate + WorkerEntrypoint RPC suite
 ```
